@@ -102,10 +102,18 @@ function linkClasses(href, exact = false) {
         <p class="px-3 text-xs text-slate-500">ログイン中</p>
         <p class="mt-1 px-3 text-sm font-medium text-slate-800">{{ page.props.auth.user.name }} さん</p>
         <Link
+          v-if="page.props.auth.user.role === 'customer'"
+          href="/account/withdrawal"
+          class="mt-3 block rounded-md px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+          @click="emit('close')"
+        >
+          退会手続き
+        </Link>
+        <Link
           href="/logout"
           method="post"
           as="button"
-          class="mt-3 w-full rounded-md px-3 py-2.5 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          class="mt-1 w-full rounded-md px-3 py-2.5 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           @click="emit('close')"
         >
           ログアウト

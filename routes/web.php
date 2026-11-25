@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\AccountWithdrawalController;
 use App\Http\Controllers\Admin\BackorderController;
 use App\Http\Controllers\Admin\BankTransferSettingController;
 use App\Http\Controllers\Admin\CategoryController;
@@ -55,6 +56,9 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
+    Route::get('/account/withdrawal', [AccountWithdrawalController::class, 'create'])->name('account.withdrawal.create');
+    Route::get('/account/withdrawal/confirm', [AccountWithdrawalController::class, 'confirm'])->name('account.withdrawal.confirm');
+    Route::delete('/account/withdrawal', [AccountWithdrawalController::class, 'destroy'])->middleware('throttle:3,1')->name('account.withdrawal.destroy');
     Route::get('/email/verify', fn (Request $request) => $request->user()->hasVerifiedEmail()
         ? redirect()->route($request->user()->isAdmin() ? 'admin.dashboard' : 'home')
         : Inertia::render('Auth/VerifyEmail'))->name('verification.notice');

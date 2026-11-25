@@ -111,6 +111,7 @@ class AccountWithdrawalTest extends TestCase
 
         $this->post('/register', [
             'name' => '再登録',
+            'name_kana' => 'サイトウロク',
             'email' => $user->email,
             'password' => 'Example-pass123',
             'password_confirmation' => 'Example-pass123',

@@ -20,7 +20,7 @@ class UserController extends Controller
     {
         return Inertia::render('Admin/Dashboard', [
             'users' => User::query()->latest('id')->paginate(15)->through(fn (User $user): array => [
-                ...$user->only('id', 'name', 'email', 'role', 'email_verified_at', 'admin_password_reset_sent_at'),
+                ...$user->only('id', 'name', 'name_kana', 'email', 'role', 'email_verified_at', 'admin_password_reset_sent_at'),
                 'is_current_user' => $user->is($request->user()),
                 'password_reset_url' => route('admin.users.password-reset', $user, false),
             ]),
@@ -30,7 +30,7 @@ class UserController extends Controller
 
     public function store(AccountRequest $request): RedirectResponse
     {
-        $user = new User($request->safe()->only(['name', 'email', 'password']));
+        $user = new User($request->safe()->only(['name', 'name_kana', 'email', 'password']));
         $user->role = $request->validated('role');
         $user->email_verified_at = now();
         $user->save();

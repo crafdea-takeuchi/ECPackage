@@ -23,7 +23,7 @@ class AuthenticationTest extends TestCase
 
     private function account(): array
     {
-        return ['name' => 'テスト利用者', 'email' => 'new@example.test', 'password' => 'Example-pass123', 'password_confirmation' => 'Example-pass123'];
+        return ['name' => 'テスト利用者', 'name_kana' => 'ﾃｽﾄ ﾕｰｻﾞｰ', 'email' => 'new@example.test', 'password' => 'Example-pass123', 'password_confirmation' => 'Example-pass123'];
     }
 
     #[TestWith(['/login', 'Auth/Login'])]
@@ -41,6 +41,7 @@ class AuthenticationTest extends TestCase
         $this->post('/register', $this->account())->assertRedirect('/email/verify');
         $user = User::where('email', 'new@example.test')->firstOrFail();
         $this->assertSame('customer', $user->role);
+        $this->assertSame('テスト ユーザー', $user->name_kana);
         $this->assertNull($user->email_verified_at);
         $this->assertTrue(Hash::check('Example-pass123', $user->password));
         $this->assertAuthenticatedAs($user);
@@ -57,13 +58,13 @@ class AuthenticationTest extends TestCase
     public function test_registration_rejects_duplicate_email_and_invalid_password(): void
     {
         User::factory()->create(['email' => 'new@example.test']);
-        $this->post('/register', [...$this->account(), 'password' => 'short'])->assertSessionHasErrors(['email', 'password']);
+        $this->post('/register', [...$this->account(), 'name_kana' => 'てすとゆーざー', 'password' => 'short'])->assertSessionHasErrors(['email', 'name_kana', 'password']);
         $this->assertDatabaseCount('users', 1);
     }
 
     public function test_missing_registration_fields_have_japanese_errors(): void
     {
-        $this->post('/register', [])->assertSessionHasErrors(['name' => 'お名前を入力してください。', 'email' => 'メールアドレスを入力してください。', 'password' => 'パスワードを入力してください。']);
+        $this->post('/register', [])->assertSessionHasErrors(['name' => 'お名前を入力してください。', 'name_kana' => 'フリガナを入力してください。', 'email' => 'メールアドレスを入力してください。', 'password' => 'パスワードを入力してください。']);
         $this->assertDatabaseCount('users', 0);
     }
 
@@ -136,6 +137,7 @@ class AuthenticationTest extends TestCase
         $this->actingAs($admin)->post('/admin/users', [...$this->account(), 'role' => $role])->assertRedirect('/admin');
         $user = User::where('email', 'new@example.test')->firstOrFail();
         $this->assertSame($role, $user->role);
+        $this->assertSame('テスト ユーザー', $user->name_kana);
         $this->assertNotNull($user->email_verified_at);
         $this->assertAuthenticatedAs($admin);
         Notification::assertNotSentTo($user, VerifyEmail::class);

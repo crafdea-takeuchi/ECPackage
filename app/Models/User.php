@@ -32,6 +32,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'admin_password_reset_sent_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

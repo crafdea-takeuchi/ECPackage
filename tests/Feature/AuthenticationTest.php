@@ -147,6 +147,61 @@ class AuthenticationTest extends TestCase
         $this->assertDatabaseCount('users', 1);
     }
 
+    public function test_only_verified_admin_can_send_password_reset_mail_from_account_list(): void
+    {
+        Notification::fake();
+        $target = User::factory()->create();
+
+        $this->post(route('admin.users.password-reset', $target))->assertRedirect('/admin/login');
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('admin.users.password-reset', $target))
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->admin()->unverified()->create())
+            ->post(route('admin.users.password-reset', $target))
+            ->assertRedirect('/email/verify');
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_admin_can_send_password_reset_mail_from_account_list(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create(['name' => '再設定対象']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.users.password-reset', $target))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', '再設定対象さんへパスワード再設定メールを送信しました。');
+
+        Notification::assertSentTo($target, ResetPassword::class, function (ResetPassword $notification) use ($target): bool {
+            return Password::tokenExists($target, $notification->token);
+        });
+        Notification::assertNotSentTo($admin, ResetPassword::class);
+        $this->assertNotNull($target->fresh()->admin_password_reset_sent_at);
+
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page
+            ->where('users.data.0.id', $target->id)
+            ->where('users.data.0.admin_password_reset_sent_at', fn (mixed $value): bool => is_string($value) && $value !== ''));
+    }
+
+    public function test_deleted_account_cannot_receive_password_reset_mail_from_account_list(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create();
+        $target->delete();
+
+        $this->actingAs($admin)
+            ->post('/admin/users/'.$target->id.'/password-reset')
+            ->assertNotFound();
+
+        Notification::assertNothingSent();
+    }
+
     public function test_only_verified_admin_can_delete_accounts(): void
     {
         $target = User::factory()->create();

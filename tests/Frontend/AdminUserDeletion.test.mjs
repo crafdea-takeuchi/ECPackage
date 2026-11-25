@@ -27,8 +27,8 @@ async function renderDashboard(errors = {}) {
         counts: { all: 2, customers: 1, admins: 1 },
         users: {
           data: [
-            { id: 2, name: '削除対象', email: 'customer@example.test', role: 'customer', email_verified_at: '2026-11-24', is_current_user: false },
-            { id: 1, name: '管理者', email: 'admin@example.test', role: 'admin', email_verified_at: '2026-11-24', is_current_user: true },
+            { id: 2, name: '削除対象', email: 'customer@example.test', role: 'customer', email_verified_at: '2026-11-24', admin_password_reset_sent_at: '2026-11-25T01:00:00Z', is_current_user: false, password_reset_url: '/admin/users/2/password-reset' },
+            { id: 1, name: '管理者', email: 'admin@example.test', role: 'admin', email_verified_at: '2026-11-24', admin_password_reset_sent_at: null, is_current_user: true, password_reset_url: '/admin/users/1/password-reset' },
           ],
           current_page: 1,
           last_page: 1,
@@ -52,7 +52,11 @@ async function renderDashboard(errors = {}) {
 
 test('dashboard offers deletion only for another account', async () => {
   const html = await renderDashboard();
-  assert.ok(html.includes('アカウントの確認・作成・削除ができます。'));
+  assert.ok(html.includes('アカウントの確認・作成・パスワード再設定・削除ができます。'));
+  assert.ok(html.includes('aria-label="削除対象へパスワード再設定メールを送信"'));
+  assert.ok(html.includes('aria-label="管理者へパスワード再設定メールを送信"'));
+  assert.equal((html.match(/>再設定メール送信<\/button>/g) ?? []).length, 2);
+  assert.equal((html.match(/最終送信：/g) ?? []).length, 1);
   assert.ok(html.includes('aria-label="削除対象を削除"'));
   assert.equal((html.match(/>削除<\/button>/g) ?? []).length, 1);
   assert.ok(html.includes('ログイン中'));

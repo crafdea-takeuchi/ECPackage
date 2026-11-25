@@ -9,6 +9,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,8 +20,9 @@ class UserController extends Controller
     {
         return Inertia::render('Admin/Dashboard', [
             'users' => User::query()->latest('id')->paginate(15)->through(fn (User $user): array => [
-                ...$user->only('id', 'name', 'email', 'role', 'email_verified_at'),
+                ...$user->only('id', 'name', 'email', 'role', 'email_verified_at', 'admin_password_reset_sent_at'),
                 'is_current_user' => $user->is($request->user()),
+                'password_reset_url' => route('admin.users.password-reset', $user, false),
             ]),
             'counts' => ['all' => User::count(), 'customers' => User::where('role', 'customer')->count(), 'admins' => User::where('role', 'admin')->count()],
         ]);
@@ -35,6 +37,23 @@ class UserController extends Controller
         event(new Registered($user));
 
         return redirect()->route('admin.dashboard')->with('status', 'アカウントを作成しました。');
+    }
+
+    public function sendPasswordResetLink(User $user): RedirectResponse
+    {
+        $status = Password::sendResetLink(['email' => $user->email]);
+
+        if ($status !== Password::ResetLinkSent) {
+            throw ValidationException::withMessages([
+                'user' => $status === Password::ResetThrottled
+                    ? '再設定メールは送信済みです。しばらく待ってからもう一度お試しください。'
+                    : 'パスワード再設定メールを送信できませんでした。',
+            ]);
+        }
+
+        $user->forceFill(['admin_password_reset_sent_at' => now()])->save();
+
+        return back()->with('status', $user->name.'さんへパスワード再設定メールを送信しました。');
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

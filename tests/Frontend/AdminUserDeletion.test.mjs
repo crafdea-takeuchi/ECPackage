@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createSSRApp, h } from 'vue';
+import { renderToString } from '@vue/server-renderer';
+import { createInertiaApp } from '@inertiajs/vue3';
+import vue from '@vitejs/plugin-vue';
+import { createServer } from 'vite';
+
+const server = await createServer({ configFile: false, plugins: [vue()], server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+const { default: Dashboard } = await server.ssrLoadModule('/resources/js/Pages/Admin/Dashboard.vue');
+after(() => server.close());
+
+async function renderDashboard(errors = {}) {
+  let html;
+  await createInertiaApp({
+    page: {
+      component: 'Admin/Dashboard',
+      url: '/admin',
+      version: null,
+      props: {
+        auth: { user: { id: 1, name: '管理者', role: 'admin', email_verified_at: '2026-11-24' } },
+        flash: { status: null },
+        cart: { count: 0 },
+        errors,
+        adminSettingsUrl: '/admin/settings',
+        systemName: 'EC02',
+        counts: { all: 2, customers: 1, admins: 1 },
+        users: {
+          data: [
+            { id: 2, name: '削除対象', email: 'customer@example.test', role: 'customer', email_verified_at: '2026-11-24', is_current_user: false },
+            { id: 1, name: '管理者', email: 'admin@example.test', role: 'admin', email_verified_at: '2026-11-24', is_current_user: true },
+          ],
+          current_page: 1,
+          last_page: 1,
+          prev_page_url: null,
+          next_page_url: null,
+        },
+      },
+    },
+    render: () => '',
+    resolve: () => Dashboard,
+    setup: async ({ App, props, plugin }) => {
+      const app = createSSRApp({ render: () => h(App, props) }).use(plugin);
+      html = await renderToString(app);
+
+      return app;
+    },
+  });
+
+  return html;
+}
+
+test('dashboard offers deletion only for another account', async () => {
+  const html = await renderDashboard();
+  assert.ok(html.includes('アカウントの確認・作成・削除ができます。'));
+  assert.ok(html.includes('aria-label="削除対象を削除"'));
+  assert.equal((html.match(/>削除<\/button>/g) ?? []).length, 1);
+  assert.ok(html.includes('ログイン中'));
+  assert.ok(html.includes('削除したアカウントはログインできなくなり、一覧から非表示になります。注文・入庫・操作履歴は保持されます。'));
+});
+
+test('dashboard displays account deletion errors', async () => {
+  const message = '注文や操作履歴などが紐づいているため、このアカウントは削除できません。';
+  const html = await renderDashboard({ user: message });
+  assert.ok(html.includes('role="alert"'));
+  assert.ok(html.includes(message));
+});

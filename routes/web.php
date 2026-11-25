@@ -116,4 +116,5 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::put('order-settings', [OrderSettingController::class, 'update'])->name('order-settings.update');
     Route::inertia('/users/create', 'Admin/CreateUser')->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->middleware('throttle:10,1')->name('users.store');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])->middleware('throttle:10,1')->name('users.destroy');
 });

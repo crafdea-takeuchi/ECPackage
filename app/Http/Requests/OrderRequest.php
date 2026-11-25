@@ -30,8 +30,17 @@ class OrderRequest extends FormRequest
 
     public function rules(): array
     {
+        $order = $this->route('order');
+
         return [
-            'customer_id' => ['required', 'integer', Rule::exists('users', 'id')->where('role', 'customer')],
+            'customer_id' => ['required', 'integer', Rule::exists('users', 'id')
+                ->where('role', 'customer')
+                ->where(function ($query) use ($order): void {
+                    $query->whereNull('deleted_at');
+                    if ($order) {
+                        $query->orWhere('id', $order->customer_id);
+                    }
+                })],
             'ordered_on' => ['required', 'date_format:Y-m-d'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'action' => ['required', Rule::in(['draft', 'confirm'])],

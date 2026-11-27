@@ -38,6 +38,9 @@ test('home shows only root category cards at the bottom', async () => {
   }
   assert.ok(!html.includes('歯ブラシ'));
   assert.ok(!html.includes('href="/shop?category_id=2"'));
+  assert.ok(!html.includes('repeating-linear-gradient'));
+  assert.ok(html.includes('border-slate-200'));
+  assert.ok(html.includes('text-emerald-700'));
   assert.ok(html.indexOf('CATEGORY') > html.indexOf('INFORMATION'));
 });
 

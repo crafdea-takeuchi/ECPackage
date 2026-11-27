@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import fs from 'node:fs';
+import { createSSRApp, h } from 'vue';
+import { renderToString } from '@vue/server-renderer';
+import { createInertiaApp } from '@inertiajs/vue3';
+import vue from '@vitejs/plugin-vue';
+import { createServer } from 'vite';
+
+const server = await createServer({ configFile: false, plugins: [vue()], server: { middlewareMode: true }, appType: 'custom' });
+const load = async name => (await server.ssrLoadModule('/resources/js/Pages/' + name + '.vue')).default;
+const [Home, ShopIndex, CategoryForm] = await Promise.all([load('Home'), load('Shop/Index'), load('Admin/Categories/Form')]);
+after(() => server.close());
+
+async function render(component, props, url = '/') {
+  let html;
+  await createInertiaApp({
+    page: { component: 'Test', url, version: null, props: {
+      auth: { user: null }, cart: { count: 0 }, flash: { status: null }, errors: {}, systemName: 'EC02', ...props,
+    } },
+    render: () => '',
+    resolve: () => component,
+    setup: async ({ App, props: inertiaProps, plugin }) => {
+      html = await renderToString(createSSRApp({ render: () => h(App, inertiaProps) }).use(plugin));
+    },
+  });
+  return html;
+}
+
+const child = { id: 2, name: '歯ブラシ', path: 'オーラルケア > 歯ブラシ', product_count: 2, shop_url: '/shop?category_id=2', image: null, children: [] };
+const root = { id: 1, name: 'オーラルケア', path: 'オーラルケア', product_count: 3, shop_url: '/shop?category_id=1', image: { thumbnail_url: '/category.webp', alt_text: 'カテゴリー画像' }, children: [child] };
+const products = { data: [], total: 0, current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null };
+
+test('home shows only root category cards at the bottom', async () => {
+  const html = await render(Home, { categories: [root] });
+  for (const text of ['INFORMATION', 'CATEGORY', '商品カテゴリーから探す', 'オーラルケア', '3件の商品', 'src="/category.webp"', 'href="/shop?category_id=1"', 'sm:grid-cols-2', 'xl:grid-cols-4']) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.ok(!html.includes('歯ブラシ'));
+  assert.ok(!html.includes('href="/shop?category_id=2"'));
+  assert.ok(html.indexOf('CATEGORY') > html.indexOf('INFORMATION'));
+});
+
+test('shop index shows the same category section after its product list', async () => {
+  const html = await render(ShopIndex, { products, filters: {}, categories: [], categoryTree: [root] }, '/shop');
+  assert.ok(html.includes('条件に一致する商品がありません。'));
+  assert.ok(html.includes('商品カテゴリーから探す'));
+  assert.ok(html.indexOf('CATEGORY') > html.indexOf('条件に一致する商品がありません。'));
+});
+
+test('embedded category section has a clear empty state', async () => {
+  const html = await render(Home, { categories: [] });
+  assert.ok(html.includes('現在ご案内できるカテゴリーはありません。'));
+  assert.ok(html.includes('href="/shop"'));
+});
+
+test('admin category form supports one optional icon', async () => {
+  const category = { id: 1, name: 'オーラルケア', parent_id: null, sort_order: 0, status: 'active', lock_version: 0, images: [{ id: 7, thumbnail_url: '/icon.webp', alt_text: 'アイコン' }] };
+  const html = await render(CategoryForm, { category, parents: [] }, '/admin/categories/1/edit');
+  for (const text of ['商品分類のアイコン', 'src="/icon.webp"', '差し替える', '削除', 'カテゴリー一覧に表示する任意の画像']) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.ok(!html.includes(' multiple'));
+});
+
+test('dedicated category navigation is removed without changing the header', () => {
+  const sidebar = fs.readFileSync(new URL('../../resources/js/Components/CustomerSidebar.vue', import.meta.url), 'utf8');
+  const layout = fs.readFileSync(new URL('../../resources/js/Layouts/AppLayout.vue', import.meta.url), 'utf8');
+  assert.ok(!sidebar.includes('href="/categories"'));
+  assert.ok(!layout.includes('href="/categories"'));
+});

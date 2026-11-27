@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Products\ProductImageInput;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -12,9 +13,17 @@ class CategoryRequest extends FormRequest
         return $this->user()?->isAdmin() ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->boolean('images_present')) {
+            $this->merge(['images' => $this->input('images', [])]);
+        }
+    }
+
     public function rules(): array
     {
         return [
+            ...ProductImageInput::rules('category_id', $this->route('category')?->id, 1),
             'name' => ['required', 'string', 'max:100', 'not_regex:/[>|]/'],
             'parent_id' => ['nullable', 'integer', Rule::exists('categories', 'id')],
             'sort_order' => ['required', 'integer', 'min:0', 'max:999999'],
@@ -26,6 +35,12 @@ class CategoryRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'images.max' => '商品分類のアイコンは1枚だけ登録できます。',
+            'images.*.id.exists' => 'この商品分類のアイコンを選び直してください。',
+            'images.*.file.image' => 'JPEG・PNG・WebPの画像を選択してください。',
+            'images.*.file.mimes' => 'JPEG・PNG・WebPの画像を選択してください。',
+            'images.*.file.max' => '画像は1枚5MB以内にしてください。',
+            'images.*.file.dimensions' => '画像は縦・横6000ピクセル以内にしてください。',
             'name.required' => '商品分類名を入力してください。',
             'name.max' => '商品分類名は100文字以内で入力してください。',
             'name.not_regex' => '商品分類名に「>」「|」は使用できません。',

@@ -1,7 +1,7 @@
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue';
 
-const props = defineProps({ modelValue: { type: Array, default: () => [] }, disabled: Boolean, maxImages: { type: Number, default: 5 }, title: { type: String, default: '商品画像' } });
+const props = defineProps({ modelValue: { type: Array, default: () => [] }, disabled: Boolean, maxImages: { type: Number, default: 5 }, title: { type: String, default: '商品画像' }, description: { type: String, default: '' } });
 const emit = defineEmits(['update:modelValue', 'reset']);
 const error = ref('');
 const previews = new Set();
@@ -50,7 +50,7 @@ onBeforeUnmount(() => previews.forEach(url => URL.revokeObjectURL(url)));
 <template>
   <fieldset :disabled="disabled" class="mt-8 min-w-0 border-t border-slate-200 pt-6">
     <legend class="px-1 text-lg font-semibold">{{ title }}</legend>
-    <p class="mb-4 text-sm leading-6 text-slate-500">最大{{ maxImages }}枚、1枚5MBまで。JPEG・PNG・WebPに対応します。先頭が代表画像です。変更は商品を保存したときに反映されます。</p>
+    <p class="mb-4 text-sm leading-6 text-slate-500">{{ description || '最大' + maxImages + '枚、1枚5MBまで。JPEG・PNG・WebPに対応します。先頭が代表画像です。変更は商品を保存したときに反映されます。' }}</p>
     <p v-if="error" role="alert" class="mb-4 text-sm text-red-700">{{ error }}</p>
     <div class="grid gap-4 sm:grid-cols-2">
       <div v-for="(row, index) in modelValue" :key="row.key || row.id" class="rounded-xl border border-slate-200 p-4">

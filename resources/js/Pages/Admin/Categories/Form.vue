@@ -1,9 +1,13 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import ProductImageEditor from '../../../Components/ProductImageEditor.vue';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 const props = defineProps({ category: Object, parents: Array });
+const imageRows = () => (props.category?.images ?? []).map(image => ({ ...image, file: null }));
 const form = useForm({
+  images: imageRows(),
+  images_present: true,
   name: props.category?.name ?? '',
   parent_id: props.category?.parent_id ?? '',
   sort_order: props.category?.sort_order ?? 0,
@@ -13,8 +17,13 @@ const form = useForm({
 const selectedParent = computed(() => props.parents.find(parent => parent.id === Number(form.parent_id)));
 const preview = computed(() => [selectedParent.value?.path, form.name.trim() || '商品分類名'].filter(Boolean).join(' > '));
 function save() {
+  form.transform(data => ({
+    ...data,
+    ...(props.category ? { _method: 'put' } : {}),
+    images: data.images.map(row => ({ id: row.id ?? null, file: row.file, alt_text: row.alt_text || '' })),
+  }));
   const options = { preserveScroll: true };
-  if (props.category) form.put(`/admin/categories/${props.category.id}`, options);
+  if (props.category) form.post('/admin/categories/' + props.category.id, options);
   else form.post('/admin/categories', options);
 }
 </script>
@@ -32,6 +41,7 @@ function save() {
           <div><label for="sort-order" class="mb-2 block text-sm font-medium">表示順</label><input id="sort-order" v-model="form.sort_order" type="number" min="0" max="999999" step="1" class="field" /><p class="mt-2 text-xs text-slate-500">小さい数字から表示します。</p></div>
           <div><label for="status" class="mb-2 block text-sm font-medium">状態</label><select id="status" v-model="form.status" class="field"><option value="active">有効</option><option value="inactive">無効</option></select></div>
         </div>
+        <ProductImageEditor v-model="form.images" :max-images="1" title="商品分類のアイコン" description="カテゴリー一覧に表示する任意の画像です。1枚5MBまでのJPEG・PNG・WebPに対応します。変更は商品分類を保存したときに反映されます。" :disabled="form.processing" @reset="form.images = imageRows()" />
       </section>
       <aside class="space-y-5">
         <section class="rounded-xl border border-emerald-100 bg-emerald-50 p-6"><h2 class="text-sm font-semibold text-emerald-900">保存後の分類</h2><p class="mt-4 break-words text-lg font-semibold leading-8 text-emerald-900">{{ preview }}</p><p v-if="form.status === 'inactive' || (selectedParent && !selectedParent.effective_active)" class="mt-4 text-sm leading-6 text-amber-800">この階層は新しく商品に設定できなくなります。すでに設定されている商品との関連は残ります。</p></section>

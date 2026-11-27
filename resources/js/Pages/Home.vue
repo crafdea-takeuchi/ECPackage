@@ -1,6 +1,8 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
+import ShopCategorySection from '../Components/ShopCategorySection.vue';
 import AppLayout from '../Layouts/AppLayout.vue';
+defineProps({ categories: { type: Array, default: () => [] } });
 const page = usePage();
 </script>
 <template>
@@ -24,5 +26,6 @@ const page = usePage();
       <h2 class="mt-3 text-lg font-semibold">オンラインショップを公開しました</h2>
       <p class="mt-3 text-sm leading-7 text-slate-500">商品一覧から在庫を確認し、そのままカートへ追加できます。</p>
     </section>
+    <ShopCategorySection :categories="categories" />
   </AppLayout>
 </template>

@@ -2,10 +2,11 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { reactive, watch } from 'vue';
 import ProductImage from '../../Components/ProductImage.vue';
+import ShopCategorySection from '../../Components/ShopCategorySection.vue';
 import ProductVariantSelect from '../../Components/ProductVariantSelect.vue';
 import AppLayout from '../../Layouts/AppLayout.vue';
 
-const props = defineProps({ products: Object, filters: Object, categories: Array });
+const props = defineProps({ products: Object, filters: Object, categories: Array, categoryTree: Array });
 const page = usePage();
 const search = reactive({
   q: props.filters.q ?? '',
@@ -83,7 +84,7 @@ function add(product) {
         <label for="shop-category" class="mb-2 block text-sm font-medium">商品分類</label>
         <select id="shop-category" v-model="search.category_id" class="field">
           <option value="">すべて</option>
-          <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
+          <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.path }}</option>
         </select>
       </div>
       <div>
@@ -174,5 +175,7 @@ function add(product) {
         <Link v-if="products.next_page_url" :href="products.next_page_url" class="nav-link">次へ →</Link>
       </div>
     </nav>
+
+    <ShopCategorySection :categories="categoryTree" />
   </AppLayout>
 </template>

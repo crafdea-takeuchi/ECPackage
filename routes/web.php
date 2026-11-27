@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Products\ListShopCategories;
 use App\Http\Controllers\Account\AccountWithdrawalController;
 use App\Http\Controllers\Admin\BackorderController;
 use App\Http\Controllers\Admin\BankTransferSettingController;
@@ -35,7 +36,9 @@ use Inertia\Inertia;
 
 Route::get('/product-images/{productImage}/{variant}', [ProductImageController::class, 'show'])
     ->where('variant', 'full|thumbnail')->name('product-images.show');
-Route::inertia('/', 'Home')->name('home');
+Route::get('/', fn (ListShopCategories $categories) => Inertia::render('Home', [
+    'categories' => $categories->handle(),
+]))->name('home');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{product}', [ShopController::class, 'show'])->name('shop.show');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');

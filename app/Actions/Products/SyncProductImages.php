@@ -2,6 +2,7 @@
 
 namespace App\Actions\Products;
 
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductGroup;
 use Closure;
@@ -43,7 +44,7 @@ class SyncProductImages
     }
 
     /** Called inside the product transaction, after acquiring its row lock. */
-    public function sync(Product|ProductGroup $product, ?array $images): void
+    public function sync(Category|Product|ProductGroup $product, ?array $images): void
     {
         if ($images === null) {
             return;

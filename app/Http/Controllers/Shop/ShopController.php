@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Actions\Orders\CalculateTaxes;
+use App\Actions\Products\ListShopCategories;
 use App\Actions\Products\ListShopProductGroups;
 use App\Actions\Products\ProductSchedule;
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,7 +15,7 @@ use Inertia\Response;
 
 class ShopController extends Controller
 {
-    public function index(Request $request, ListShopProductGroups $listProducts): Response
+    public function index(Request $request, ListShopProductGroups $listProducts, ListShopCategories $listCategories): Response
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:150'],
@@ -24,10 +24,13 @@ class ShopController extends Controller
             'attribute' => ['nullable', 'string', 'max:150'],
         ]);
 
+        $categoryTree = $listCategories->handle();
+
         return Inertia::render('Shop/Index', [
             'products' => $listProducts->handle($filters),
             'filters' => $filters,
-            'categories' => Category::where('status', 'active')->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
+            'categories' => $listCategories->options($categoryTree),
+            'categoryTree' => $categoryTree,
         ]);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Actions\Products;
 
 use App\Actions\Orders\CalculateTaxes;
+use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -24,7 +25,13 @@ class ListShopProductGroups
                 ->orWhereHas('group', fn (Builder $group) => $group->where('name', 'like', '%'.$term.'%')));
         }
         if ($filters['category_id'] ?? null) {
-            $matching->whereHas('categories', fn (Builder $category) => $category->whereKey($filters['category_id']));
+            $nodes = Category::query()->get(['id', 'name', 'parent_id', 'sort_order', 'status']);
+            $subtreeIds = Category::subtreeIds((int) $filters['category_id'], $nodes);
+            $activeIds = collect(Category::treeOptions($nodes))
+                ->where('effective_active', true)
+                ->whereIn('id', $subtreeIds)
+                ->pluck('id');
+            $matching->whereHas('categories', fn (Builder $category) => $category->whereIn('categories.id', $activeIds));
         }
         if ($attribute = trim((string) ($filters['attribute'] ?? ''))) {
             $matching->whereHas('attributeValues', fn (Builder $value) => $value->where('value', 'like', '%'.$attribute.'%')

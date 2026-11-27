@@ -40,7 +40,7 @@ class CategoryImageTest extends TestCase
         return Category::firstOrFail();
     }
 
-    public function test_admin_can_register_category_icon_with_existing_webp_pipeline(): void
+    public function test_admin_can_register_category_icon_with_develop_image_pipeline(): void
     {
         $category = $this->upload();
         $image = $category->images()->firstOrFail();
@@ -48,9 +48,10 @@ class CategoryImageTest extends TestCase
         $this->assertNull($image->product_id);
         $this->assertNull($image->product_group_id);
         $this->assertSame($category->id, $image->category_id);
-        $this->assertSame('image/webp', $image->mime_type);
+        $this->assertSame('image/png', $image->mime_type);
         $this->assertSame([1200, 600], [$image->width, $image->height]);
-        Storage::disk('product_images')->assertExists([$image->path, $image->thumbnail_path]);
+        $this->assertSame($image->path, $image->thumbnail_path);
+        Storage::disk('product_images')->assertExists($image->path);
 
         $this->get(route('admin.categories.index'))->assertInertia(fn (Assert $page) => $page
             ->where('categories.0.image.id', $image->id));
@@ -131,6 +132,6 @@ class CategoryImageTest extends TestCase
 
         $this->assertSame($image->path, $image->fresh()->path);
         Storage::disk('product_images')->assertExists([$image->path, $image->thumbnail_path]);
-        $this->assertCount(2, Storage::disk('product_images')->allFiles());
+        $this->assertCount(1, Storage::disk('product_images')->allFiles(), '画像1枚につき1ファイル');
     }
 }

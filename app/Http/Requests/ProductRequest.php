@@ -40,6 +40,8 @@ class ProductRequest extends FormRequest
         ]);
         if (is_string($this->input('sku'))) {
             $this->merge(['sku' => strtoupper(trim($this->input('sku'))) ?: null]);
+        }        if ($this->input('display_order') === '') {
+            $this->merge(['display_order' => null]);
         }
     }
 
@@ -50,6 +52,7 @@ class ProductRequest extends FormRequest
             'from_product_group_id' => ['nullable', 'integer', Rule::exists('product_groups', 'id')],
             'images_present' => ['sometimes', 'boolean'],
             'product_group_id' => ['nullable', 'integer', Rule::exists('product_groups', 'id')],
+            'display_order' => ['nullable', 'integer', 'min:0', 'max:999999'],
             'attribute_values' => ['sometimes', 'array', 'max:20'],
             'attribute_values.*' => ['nullable', 'string', 'max:255'],
             'category_ids' => ['sometimes', 'array', 'max:100'],
@@ -183,6 +186,9 @@ class ProductRequest extends FormRequest
             'bundle_components.*.component_product_id.exists' => '構成商品を選び直してください。',
             'bundle_components.*.quantity.gt' => '構成数量は0より大きい数値で入力してください。',
             'product_group_id.exists' => '基本商品を選び直してください。',
+            'display_order.integer' => '表示順は0〜999999の整数で入力してください。',
+            'display_order.min' => '表示順は0〜999999の整数で入力してください。',
+            'display_order.max' => '表示順は0〜999999の整数で入力してください。',
             'attribute_values.array' => '属性を入力し直してください。',
             'attribute_values.max' => '属性は20件以内で入力してください。',
             'attribute_values.*.max' => '属性値は255文字以内で入力してください。',

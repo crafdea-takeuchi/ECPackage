@@ -46,6 +46,22 @@ class ShopProductGroupingTest extends TestCase
             ->where('products.data.2.name', 'C 単独')->where('products.data.3.name', 'D 単独'));
     }
 
+    public function test_shop_uses_group_order_for_variants_and_product_order_for_standalone_items(): void
+    {
+        $secondGroup = ProductGroup::factory()->create(['name' => 'A 基本商品', 'display_order' => 20]);
+        $firstGroup = ProductGroup::factory()->create(['name' => 'Z 基本商品', 'display_order' => 10]);
+        $this->product(['name' => 'A バリエーション', 'product_group_id' => $secondGroup->id, 'display_order' => 1]);
+        $this->product(['name' => 'Z バリエーション', 'product_group_id' => $firstGroup->id, 'display_order' => 999]);
+        $this->product(['name' => 'B 単独商品', 'display_order' => 30]);
+        $this->product(['name' => '未設定商品', 'display_order' => null]);
+
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('products.data.0.name', 'Z 基本商品')->where('products.data.0.display_order', 10)
+            ->where('products.data.1.name', 'A 基本商品')->where('products.data.1.display_order', 20)
+            ->where('products.data.2.name', 'B 単独商品')->where('products.data.2.display_order', 30)
+            ->where('products.data.3.name', '未設定商品')->where('products.data.3.display_order', null));
+    }
+
     public function test_price_range_attributes_and_images_only_use_visible_matching_variants(): void
     {
         $group = ProductGroup::factory()->create(['name' => 'フライパン']);

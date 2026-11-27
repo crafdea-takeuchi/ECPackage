@@ -47,9 +47,12 @@ class ListShopProductGroups
         }
 
         $standalone = 'CASE WHEN products.product_group_id IS NULL THEN products.id ELSE NULL END';
+        $displayOrder = 'CASE WHEN products.product_group_id IS NULL THEN products.display_order ELSE product_groups.display_order END';
         $page = (clone $matching)->select('products.product_group_id')->selectRaw($standalone.' AS standalone_id')
+            ->selectRaw('MIN('.$displayOrder.') AS effective_display_order')
             ->selectRaw('MIN(products.name) AS sort_name, MIN(products.id) AS sort_id')
             ->groupBy('products.product_group_id')->groupByRaw($standalone)
+            ->orderByRaw('effective_display_order IS NULL')->orderByRaw('effective_display_order')
             ->orderBy('sort_name')->orderBy('sort_id')->paginate(12)->withQueryString();
         if ($page->isEmpty()) {
             return $page;
@@ -58,7 +61,7 @@ class ListShopProductGroups
         $groupIds = $page->getCollection()->pluck('product_group_id')->filter()->all();
         $singleIds = $page->getCollection()->pluck('standalone_id')->filter()->all();
         $members = (clone $matching)->where(fn (Builder $query) => $query->whereIn('products.product_group_id', $groupIds)->orWhereIn('products.id', $singleIds))
-            ->with(['group:id,name', 'group.images', 'images', 'taxRate:id,name,rate', 'unit:id,name,code,quantity_scale', 'categories:id,name',
+            ->with(['group:id,name,display_order', 'group.images', 'images', 'taxRate:id,name,rate', 'unit:id,name,code,quantity_scale', 'categories:id,name',
                 'attributeValues.definition:id,name,sort_order,status', 'bundleComponents.componentProduct.unit:id,name,quantity_scale'])
             ->orderBy('products.name')->orderBy('products.id')->get()->groupBy(fn (Product $product): string => $this->key($product->product_group_id, $product->id));
         $page->setCollection($page->getCollection()->map(fn (Product $row): array => $this->card($members->get($this->key($row->product_group_id, $row->standalone_id)))));
@@ -73,6 +76,7 @@ class ListShopProductGroups
             ->select('component.bundle_product_id')->selectRaw('MIN(FLOOR(COALESCE(component_stock.quantity, 0) / component.quantity)) AS quantity')->groupBy('component.bundle_product_id');
 
         return Product::query()->publiclyVisible()
+            ->leftJoin('product_groups', 'product_groups.id', '=', 'products.product_group_id')
             ->leftJoinSub($stock, 'stock', 'stock.product_id', '=', 'products.id')
             ->leftJoinSub($bundles, 'bundle_stock', 'bundle_stock.bundle_product_id', '=', 'products.id')
             ->select('products.*')->selectRaw("CASE WHEN products.kind = 'bundle' THEN COALESCE(bundle_stock.quantity, 0) ELSE COALESCE(stock.quantity, 0) END AS available_quantity");
@@ -107,6 +111,7 @@ class ListShopProductGroups
         return array_merge($first->toArray(), [
             'group_key' => $this->key($first->product_group_id, $first->id),
             'name' => trim((string) $first->group?->name) !== '' ? $first->group->name : $first->name,
+            'display_order' => $first->group?->display_order ?? $first->display_order,
             'variant_count' => $members->count(),
             'variants' => $members->map(fn (Product $product): array => [
                 'id' => $product->id,

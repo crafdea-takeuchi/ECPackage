@@ -59,14 +59,14 @@ function submit() {
     <section v-if="context.fields.length" class="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
         <div>
-          <h2 class="text-lg font-bold">CSVひな形・項目説明</h2>
-          <p class="mt-1 text-sm text-slate-500">ひな形の列名と順番は変更せず、2行目以降にデータを入力してください。</p>
+          <h2 class="text-lg font-bold">{{ context.template_section_title }}</h2>
+          <p class="mt-1 text-sm text-slate-500">{{ context.template_description }}</p>
         </div>
         <a
           v-if="context.template_available"
           :href="context.base_url + '/template'"
           class="inline-flex items-center rounded-lg border border-emerald-700 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-        >CSVひな形をダウンロード</a>
+        >{{ context.template_download_label }}</a>
       </div>
 
       <div class="overflow-x-auto">

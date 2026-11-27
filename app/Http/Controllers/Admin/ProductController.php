@@ -40,7 +40,7 @@ class ProductController extends Controller
             'publication_status' => ['nullable', Rule::in(['private', 'public'])],
             'kind' => ['nullable', Rule::in(['single', 'bundle'])],
         ]);
-        $query = AdminProductStock::query()->with(['images', 'unit:id,name', 'categories:id,name', 'group:id,name', 'attributeValues.definition:id,name']);
+        $query = AdminProductStock::query()->with(['images', 'unit:id,name', 'categories:id,name', 'group:id,name,display_order', 'attributeValues.definition:id,name']);
         if ($filters['product_group_id'] ?? null) {
             $query->where('product_group_id', $filters['product_group_id']);
         }

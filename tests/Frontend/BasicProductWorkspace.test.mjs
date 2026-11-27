@@ -25,8 +25,8 @@ async function render(component, props) {
   return html;
 }
 const definition = { id: 1, name: 'サイズ', status: 'active', is_required: true, input_type: 'select', options: ['20cm', '24cm'] };
-const group = { id: 1, name: '鉄フライパン', description: '共通説明', status: 'active', definitions: [definition], products_count: 3, lock_version: 0 };
-const product = { id: 2, name: '鉄フライパン20cm', sku: 'PAN-20', product_group_id: 1, images: [], attribute_values: [{ id: 1, definition, product_attribute_definition_id: 1, value: '20cm' }], default_sale_price: '3000.0000', tax_rate: { name: '標準税率', rate: '10.0000' }, unit: { name: '個' }, available_quantity: '2.0000', shortage_policy: 'reject', registration_status: 'confirmed', publication_status: 'public', edit_url: '/admin/products/2/edit?from_product_group_id=1' };
+const group = { id: 1, name: '鉄フライパン', description: '共通説明', display_order: 5, status: 'active', definitions: [definition], products_count: 3, lock_version: 0 };
+const product = { id: 2, name: '鉄フライパン20cm', sku: 'PAN-20', product_group_id: 1, display_order: 7, images: [], attribute_values: [{ id: 1, definition, product_attribute_definition_id: 1, value: '20cm' }], default_sale_price: '3000.0000', tax_rate: { name: '標準税率', rate: '10.0000' }, unit: { name: '個' }, available_quantity: '2.0000', shortage_policy: 'reject', registration_status: 'confirmed', publication_status: 'public', edit_url: '/admin/products/2/edit?from_product_group_id=1' };
 const urls = { indexUrl: '/admin/product-groups', editUrl: '/admin/product-groups/1/edit', createProductUrl: '/admin/products/create?product_group_id=1&from_product_group_id=1' };
 const page = data => ({ data, total: data.length, current_page: 1, last_page: 1, next_page_url: null, prev_page_url: null });
 
@@ -55,6 +55,8 @@ test('inactive parent edit warns that child publication is unchanged', async () 
   assert.ok(html.includes('この基本商品には3件の販売商品があります。'));
   assert.ok(html.includes('販売商品の公開状態は変更されません。'));
   assert.ok(html.includes('販売商品・バリエーションを確認'));
+  assert.match(html, /id="group-display-order"[^>]*value="5"/);
+  assert.ok(html.includes('小さい数ほど先に表示します。'));
 });
 
 test('existing product form preselects and locks parent, displays its attributes and return link', async () => {
@@ -64,8 +66,8 @@ test('existing product form preselects and locks parent, displays its attributes
 });
 
 test('cross-product management retains parent links and adds ungrouped and stock filters', async () => {
-  const html = await render(Products, { products: page([{ ...product, group: { id: 1, name: group.name, show_url: '/admin/product-groups/1' }, categories: [] }]), filters: { ungrouped: 1 }, groups: [group], categories: [], attributeDefinitions: [], counts: { all: 1, provisional: 0, confirmed: 1 }, indexUrl: '/admin/products' });
-  for (const text of ['基本商品未設定', 'href="/admin/product-groups/1"', '在庫状態', '在庫あり', 'PAN-20']) assert.ok(html.includes(text), text);
+  const html = await render(Products, { products: page([{ ...product, group: { id: 1, name: group.name, display_order: group.display_order, show_url: '/admin/product-groups/1' }, categories: [] }]), filters: { ungrouped: 1 }, groups: [group], categories: [], attributeDefinitions: [], counts: { all: 1, provisional: 0, confirmed: 1 }, indexUrl: '/admin/products' });
+  for (const text of ['基本商品未設定', 'href="/admin/product-groups/1"', '在庫状態', '在庫あり', 'PAN-20', '基本商品：5', '表示順をCSVで変更', 'href="/admin/products/display-orders/csv-imports/create"']) assert.ok(html.includes(text), text);
   assert.match(html, /<option value="ungrouped" selected/);
 });
 
@@ -82,6 +84,8 @@ test('product editing displays all local schedule inputs and current sale status
   for (const name of ['publication_starts_at', 'publication_ends_at', 'sale_starts_at', 'sale_ends_at']) assert.match(html, new RegExp('id="' + name + '"[^>]*type="datetime-local"'));
   assert.ok(html.includes('value="2026-12-01T09:00:00"'));
   assert.ok(html.includes('Asia/Tokyo'));
+  assert.match(html, /id="display-order"[^>]*value="7"/);
+  assert.ok(html.includes('基本商品の表示順が優先されます。'));
 });
 
 test('sale-before and sale-ended detail pages explain why purchase is disabled', async () => {

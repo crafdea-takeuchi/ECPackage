@@ -85,6 +85,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
         });
     };
     $registerCsvImportRoutes('products', 'products', 'products');
+    $registerCsvImportRoutes('products/display-orders', 'products.display-orders', 'product_display_orders');
     $registerCsvImportRoutes('purchase-receipts', 'purchase-receipts', 'purchase_receipts');
     $registerCsvImportRoutes('stock-operations', 'stock-operations', 'stock_operations');
     $registerCsvImportRoutes('shipments', 'shipments', 'shipments');

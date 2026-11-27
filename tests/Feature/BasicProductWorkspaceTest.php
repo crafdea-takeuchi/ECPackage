@@ -48,6 +48,71 @@ class BasicProductWorkspaceTest extends TestCase
         ], $overrides);
     }
 
+    public function test_display_order_is_saved_and_invalid_values_are_rejected(): void
+    {
+        $this->admin();
+        $groupData = [
+            'name' => '表示順テスト',
+            'description' => null,
+            'display_order' => 5,
+            'status' => 'active',
+            'attributes' => [],
+            'images_present' => true,
+            'images' => [],
+        ];
+
+        $this->post(route('admin.product-groups.store'), $groupData)->assertSessionHasNoErrors();
+        $group = ProductGroup::where('name', '表示順テスト')->firstOrFail();
+        $this->assertSame(5, $group->display_order);
+
+        $this->put(route('admin.product-groups.update', $group), [
+            ...$groupData,
+            'display_order' => '',
+            'lock_version' => 0,
+        ])->assertSessionHasNoErrors();
+        $this->assertNull($group->fresh()->display_order);
+
+        $this->post(route('admin.product-groups.store'), [
+            ...$groupData,
+            'name' => '不正な基本商品',
+            'display_order' => -1,
+        ])->assertSessionHasErrors(['display_order' => '表示順は0〜999999の整数で入力してください。']);
+
+        $productData = [
+            'name' => '単独商品',
+            'sku' => '',
+            'product_group_id' => null,
+            'display_order' => 15,
+            'unit_id' => Unit::factory()->create()->id,
+            'registration_status' => 'provisional',
+            'publication_status' => 'private',
+            'shortage_policy' => 'reject',
+            'kind' => 'single',
+            'bundle_components' => [],
+            'images_present' => true,
+            'images' => [],
+            'category_ids' => [],
+            'attribute_values' => [],
+        ];
+
+        $this->post(route('admin.products.store'), $productData)->assertSessionHasNoErrors();
+        $product = Product::where('name', '単独商品')->firstOrFail();
+        $this->assertSame(15, $product->display_order);
+
+        $this->put(route('admin.products.update', $product), [
+            ...$productData,
+            'display_order' => '',
+            'lock_version' => 0,
+        ])->assertSessionHasNoErrors();
+        $this->assertNull($product->fresh()->display_order);
+
+        $this->post(route('admin.products.store'), [
+            ...$productData,
+            'name' => '不正な販売商品',
+            'display_order' => 1000000,
+        ])->assertSessionHasErrors(['display_order' => '表示順は0〜999999の整数で入力してください。']);
+    }
+
     public function test_group_summary_uses_all_members_and_includes_empty_groups(): void
     {
         $this->admin();

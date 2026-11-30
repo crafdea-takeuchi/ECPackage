@@ -5,6 +5,7 @@ use App\Http\Controllers\Account\AccountWithdrawalController;
 use App\Http\Controllers\Admin\BackorderController;
 use App\Http\Controllers\Admin\BankTransferSettingController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CategoryImageManagementController;
 use App\Http\Controllers\Admin\CsvImportController;
 use App\Http\Controllers\Admin\FeeSettingController;
 use App\Http\Controllers\Admin\GoogleAnalyticsSettingController;
@@ -95,6 +96,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     $registerCsvImportRoutes('stock-operations', 'stock-operations', 'stock_operations');
     $registerCsvImportRoutes('shipments', 'shipments', 'shipments');
     Route::resource('categories', CategoryController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+    Route::scopeBindings()->controller(CategoryImageManagementController::class)->group(function (): void {
+        Route::post('categories/{category}/images', 'store')->middleware('throttle:60,1')->name('categories.images.store');
+        Route::post('categories/{category}/images/{image}/replace', 'replace')->middleware('throttle:60,1')->name('categories.images.replace');
+        Route::patch('categories/{category}/images/{image}', 'update')->name('categories.images.update');
+        Route::delete('categories/{category}/images/{image}', 'destroy')->name('categories.images.destroy');
+    });
     Route::resource('product-groups', ProductGroupController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::scopeBindings()->controller(ProductImageManagementController::class)->group(function (): void {
         Route::post('products/{product}/images', 'store')->middleware('throttle:60,1')->name('products.images.store');

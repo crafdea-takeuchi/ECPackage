@@ -59,11 +59,19 @@ test('embedded category section has a clear empty state', async () => {
 
 test('admin category form supports one optional icon', async () => {
   const category = { id: 1, name: 'オーラルケア', parent_id: null, sort_order: 0, status: 'active', lock_version: 0, images: [{ id: 7, thumbnail_url: '/icon.webp', alt_text: 'アイコン' }] };
-  const html = await render(CategoryForm, { category, parents: [] }, '/admin/categories/1/edit');
+  const html = await render(CategoryForm, { category, parents: [], imagesUrl: '/admin/categories/1/images' }, '/admin/categories/1/edit');
   for (const text of ['商品分類のアイコン', 'src="/icon.webp"', '差し替える', '削除', 'カテゴリー一覧に表示する任意の画像']) {
     assert.ok(html.includes(text), text);
   }
+  assert.ok(html.includes('操作した時点で保存されます'));
+  assert.ok(!html.includes('変更は商品分類を保存したときに反映されます'));
   assert.ok(!html.includes(' multiple'));
+});
+
+test('new category waits until it is created before accepting an icon', async () => {
+  const html = await render(CategoryForm, { category: null, parents: [] }, '/admin/categories/create');
+  assert.ok(html.includes('商品分類を作成したあと、編集画面から画像を登録できます。'));
+  assert.ok(!html.includes('画像を選択'));
 });
 
 test('dedicated category navigation is removed without changing the header', () => {

@@ -40,4 +40,6 @@ test('registration form requires a kana name', async () => {
   assert.ok(html.includes('name="name_kana"'));
   assert.ok(html.includes('フリガナ'));
   assert.ok(html.includes('全角カタカナで入力してください。'));
+  assert.ok(html.includes('placeholder=\"例：山田 太郎\"'));
+  assert.ok(html.includes('placeholder=\"例：ヤマダ タロウ\"'));
 });

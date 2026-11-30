@@ -57,7 +57,9 @@ test('dashboard offers deletion only for another account', async () => {
   assert.ok(html.includes('サクジョ タイショウ'));
   assert.ok(html.includes('aria-label="管理者へパスワード再設定メールを送信"'));
   assert.equal((html.match(/>再設定メール送信<\/button>/g) ?? []).length, 2);
-  assert.equal((html.match(/最終送信：/g) ?? []).length, 1);
+  assert.equal((html.match(/最終送信：/g) ?? []).length, 2);
+  assert.ok(html.includes('最終送信：なし'));
+  assert.ok(html.includes('grid-cols-[9rem_5rem]'));
   assert.ok(html.includes('aria-label="削除対象を削除"'));
   assert.equal((html.match(/>削除<\/button>/g) ?? []).length, 1);
   assert.ok(html.includes('ログイン中'));

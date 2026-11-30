@@ -22,7 +22,7 @@ function submit() {
     <div class="mx-auto max-w-lg">
       <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
         <h1 class="text-2xl font-bold text-slate-900">退会手続きを実行してもよろしいでしょうか？</h1>
-        <p class="mt-4 text-sm leading-7 text-slate-600">退会後はアカウントにログインできなくなります。よろしければ現在のパスワードを入力し、「はい、退会します」を押してください。</p>
+        <p class="mt-4 text-sm leading-7 text-slate-600">退会後はアカウントにログインできなくなります。よろしければ現在のパスワードを入力し、「退会します」を押してください。</p>
 
         <form class="mt-6 space-y-6" @submit.prevent="submit">
           <FormField
@@ -39,14 +39,14 @@ function submit() {
               href="/account/withdrawal"
               class="rounded-md border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
             >
-              いいえ、退会しません
+              退会しません
             </Link>
             <button
               type="submit"
               class="rounded-md bg-red-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="form.processing"
             >
-              {{ form.processing ? '処理中…' : 'はい、退会します' }}
+              {{ form.processing ? '処理中…' : '退会します' }}
             </button>
           </div>
         </form>

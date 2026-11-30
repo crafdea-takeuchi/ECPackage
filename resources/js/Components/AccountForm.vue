@@ -7,8 +7,8 @@ function submit() { form.post(props.admin ? '/admin/users' : '/register', { onFi
 </script>
 <template>
   <form class="space-y-5" @submit.prevent="submit">
-    <FormField id="name" v-model="form.name" label="お名前" autocomplete="name" :error="form.errors.name" />
-    <FormField id="name_kana" v-model="form.name_kana" label="フリガナ" hint="全角カタカナで入力してください。" :error="form.errors.name_kana" />
+    <FormField id="name" v-model="form.name" label="お名前" autocomplete="name" placeholder="例：山田 太郎" :error="form.errors.name" />
+    <FormField id="name_kana" v-model="form.name_kana" label="フリガナ" placeholder="例：ヤマダ タロウ" hint="全角カタカナで入力してください。" :error="form.errors.name_kana" />
     <FormField id="email" v-model="form.email" label="メールアドレス" type="email" autocomplete="email" :error="form.errors.email" />
     <div v-if="admin"><label for="role" class="mb-2 block text-sm font-medium">権限</label><select id="role" v-model="form.role" class="field"><option value="customer">お客様</option><option value="admin">管理者</option></select><p v-if="form.errors.role" role="alert" class="mt-2 text-sm text-red-700">{{ form.errors.role }}</p></div>
     <FormField id="password" v-model="form.password" label="パスワード" type="password" autocomplete="new-password" hint="英字と数字を含む12文字以上で設定してください。" :error="form.errors.password" />

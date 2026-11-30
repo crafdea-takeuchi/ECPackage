@@ -55,11 +55,11 @@ test('withdrawal confirmation page shows password and yes or no choice', async (
   const html = await renderPage(WithdrawalConfirm, 'Account/WithdrawalConfirm', '/account/withdrawal/confirm');
 
   assert.ok(html.includes('退会手続きを実行してもよろしいでしょうか？'));
-  assert.ok(html.includes('退会後はアカウントにログインできなくなります。よろしければ現在のパスワードを入力し、「はい、退会します」を押してください。'));
+  assert.ok(html.includes('退会後はアカウントにログインできなくなります。よろしければ現在のパスワードを入力し、「退会します」を押してください。'));
   assert.ok(html.includes('現在のパスワード'));
   assert.ok(html.includes('type="password"'));
   assert.ok(html.includes('autocomplete="current-password"'));
   assert.ok(html.includes('href="/account/withdrawal"'));
-  assert.ok(html.includes('いいえ、退会しません'));
-  assert.ok(html.includes('>はい、退会します</button>'));
+  assert.ok(html.includes('退会しません'));
+  assert.ok(html.includes('>退会します</button>'));
 });

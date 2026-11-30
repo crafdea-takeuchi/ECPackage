@@ -97,6 +97,15 @@ test('sale-before and sale-ended detail pages explain why purchase is disabled',
   }
 });
 
+test('cart exposes quantity and removal controls without horizontal scrolling on mobile', async () => {
+  const { default: Cart } = await server.ssrLoadModule('/resources/js/Pages/Cart/Index.vue');
+  const html = await render(Cart, { items: [{ product, quantity: '1', amount: '3000', purchase_error: null }], cartErrors: [], subtotal: '3000', taxes: [], taxAmount: '0', total: '3000' });
+  for (const text of ['data-testid=\"cart-mobile-list\"', 'md:hidden', 'cart-quantity-mobile-2', '数量を変更', 'カートから削除', 'aria-label=\"鉄フライパン20cmをカートから削除\"', 'data-testid=\"cart-desktop-table\"', 'hidden overflow-x-auto md:block']) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.match(html, /href="\/checkout"[^>]*w-full[^>]*sm:w-auto/);
+});
+
 test('cart explains unavailable product and hides checkout navigation', async () => {
   const { default: Cart } = await server.ssrLoadModule('/resources/js/Pages/Cart/Index.vue');
   const html = await render(Cart, { items: [{ product, quantity: '1', amount: '3000', purchase_error: '販売は終了しました。' }], cartErrors: ['鉄フライパン20cm：販売は終了しました。'], subtotal: '3000', taxes: [], taxAmount: '0', total: '3000' });

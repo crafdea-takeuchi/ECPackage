@@ -100,6 +100,18 @@ class GoogleAnalyticsSettingTest extends TestCase
         $this->get(route('admin.settings.index'))->assertInertia(fn (Assert $page) => $page->where('googleAnalyticsId', null));
     }
 
+    public function test_measurement_id_is_not_shared_with_added_role_accounts(): void
+    {
+        $this->saveMeasurementId('G-ABC123XYZ9');
+
+        $this->actingAs(User::factory()->staff()->create());
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('googleAnalyticsId', null));
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('googleAnalyticsId', null));
+
+        $withoutRole = User::factory()->create(['role' => 'staff']);
+        $this->actingAs($withoutRole)->get('/shop')->assertInertia(fn (Assert $page) => $page->where('googleAnalyticsId', null));
+    }
+
     public function test_only_verified_admin_can_open_and_update_measurement_id(): void
     {
         $this->get(route('admin.settings.google-analytics.edit'))->assertRedirect('/admin/login');

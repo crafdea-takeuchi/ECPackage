@@ -17,7 +17,7 @@ const isAdminPage = computed(() => page.url.split('?')[0].startsWith('/admin'));
           <Link href="/" class="nav-link">ホーム</Link>
           <Link href="/shop" class="nav-link">商品一覧</Link>
           <Link href="/cart" class="nav-link">カート（{{ page.props.cart.count }}）</Link>
-          <Link v-if="page.props.auth.user?.role === 'admin'" href="/admin" class="nav-link">管理画面</Link>
+          <Link v-if="page.props.auth.adminScreens?.length" href="/admin" class="nav-link">管理画面</Link>
           <template v-if="page.props.auth.user">
             <Link v-if="page.props.auth.user.role === 'customer'" href="/orders" class="nav-link">注文履歴</Link>
             <span class="text-slate-500">{{ page.props.auth.user.name }} さん</span>

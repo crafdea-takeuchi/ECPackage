@@ -49,6 +49,6 @@ class AccountWithdrawalController extends Controller
 
     private function ensureCustomer(Request $request): void
     {
-        abort_unless($request->user() !== null && ! $request->user()->isAdmin(), 403);
+        abort_unless($request->user() !== null && ! $request->user()->canAccessAdmin(), 403);
     }
 }

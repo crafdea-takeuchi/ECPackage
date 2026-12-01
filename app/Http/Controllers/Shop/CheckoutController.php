@@ -20,7 +20,7 @@ class CheckoutController extends Controller
 {
     public function create(Request $request, LoadCart $loadCart, CalculateTaxes $calculateTaxes, CalculateShippingFee $calculateShippingFee): Response|RedirectResponse
     {
-        abort_if($request->user()->isAdmin(), 403);
+        abort_if($request->user()->canAccessAdmin(), 403);
         $cart = $loadCart->handle($request->session()->get('cart', []));
         if ($cart['errors'] !== []) {
             return to_route('cart.index')->withErrors(['cart' => implode(' ', $cart['errors'])]);

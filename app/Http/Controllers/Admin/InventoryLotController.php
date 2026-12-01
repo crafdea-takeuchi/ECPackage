@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Inventory\DisposeExpiredInventory;
 use App\Actions\Inventory\InventoryExpiration;
+use App\Enums\AdminScreen;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DisposeExpiredInventoryRequest;
 use App\Models\InventoryLot;
@@ -57,7 +58,7 @@ class InventoryLotController extends Controller
         $lots = $expiration->order($query, $filters['sort'], $filters['expiration_days'])
             ->with(['product.unit:id,name,code,quantity_scale', 'supplier:id,code,name', 'receiptLine.receipt:id,receipt_number'])
             ->paginate(20)->withQueryString();
-        $canDispose = $request->user()->isAdmin();
+        $canDispose = $request->user()->canAccessAdminScreen(AdminScreen::InventoryLots);
         $lots->getCollection()->each(function (InventoryLot $lot) use ($expiration, $filters, $canDispose): void {
             $lot->setAttribute('expiration', $expiration->describe($lot, $filters['expiration_days']));
             $lot->setAttribute('can_dispose', $canDispose && DisposeExpiredInventory::eligible($lot));

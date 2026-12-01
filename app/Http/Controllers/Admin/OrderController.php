@@ -29,7 +29,7 @@ class OrderController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:150'],
-            'customer_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'customer')],
+            'customer_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('role', 'customer')->whereNull('deleted_at')],
             'status' => ['nullable', Rule::in(['draft', 'confirmed', 'preparing', 'shipped', 'completed', 'cancelled'])],
             'ordered_month' => ['nullable', 'date_format:Y-m'],
         ]);
@@ -143,8 +143,10 @@ class OrderController extends Controller
 
     private function customers(?Order $order = null): Collection
     {
-        return User::where(function ($query) use ($order): void {
-            $query->where('role', 'customer');
+        return User::withTrashed()->where(function ($query) use ($order): void {
+            $query->where(function ($active): void {
+                $active->where('role', 'customer')->whereNull('deleted_at');
+            });
             if ($order) {
                 $query->orWhereKey($order->customer_id);
             }

@@ -1,6 +1,7 @@
 <?php
 
 use App\CsvImports\ProductCsvImportDefinition;
+use App\CsvImports\ProductDisplayOrderCsvImportDefinition;
 use App\CsvImports\PurchaseReceiptCsvImportDefinition;
 use App\CsvImports\ShipmentCsvImportDefinition;
 use App\CsvImports\StockOperationCsvImportDefinition;
@@ -13,12 +14,21 @@ return [
 
     'types' => [
         'products' => '販売商品',
+        'product_display_orders' => '商品表示順',
         'purchase_receipts' => '入庫',
         'stock_operations' => '出庫・在庫調整',
         'shipments' => '発送',
     ],
 
     'field_descriptions' => [
+        'product_display_orders' => [
+            ['name' => '対象種別', 'requirement' => '必須', 'description' => '「基本商品」または「販売商品」を入力します。ダウンロードした値は変更しないでください。', 'example' => '基本商品'],
+            ['name' => '対象ID', 'requirement' => '必須', 'description' => '更新対象を一意に識別するIDです。ダウンロードした値は変更しないでください。', 'example' => '12'],
+            ['name' => '商品コード', 'requirement' => '確認用', 'description' => '販売商品の照合に使用します。基本商品では空欄です。ダウンロードした値は変更しないでください。', 'example' => 'PAN-001'],
+            ['name' => '商品名', 'requirement' => '確認用', 'description' => '対象商品の照合に使用します。ダウンロードした値は変更しないでください。', 'example' => '鉄フライパン'],
+            ['name' => '表示順', 'requirement' => '任意', 'description' => '0～999999の整数を入力します。小さい数ほど先に表示し、空欄は設定済み商品の後に表示します。', 'example' => '10'],
+            ['name' => '更新番号', 'requirement' => '必須', 'description' => 'ダウンロード後の更新を検知する番号です。変更せず、そのまま取り込んでください。', 'example' => '0'],
+        ],
         'products' => [
             ['name' => '商品コード', 'requirement' => '必須', 'description' => '販売商品を一意に識別するコードです。既存商品とCSV内の重複は登録できません。半角英数字・ハイフン・アンダースコアを使用できます。', 'example' => 'PAN-001'],
             ['name' => '商品名', 'requirement' => '必須', 'description' => '管理画面とショップに表示する販売商品名です。200文字以内で入力します。', 'example' => '鉄フライパン 26cm'],
@@ -86,6 +96,7 @@ return [
     */
     'definitions' => [
         'products' => ProductCsvImportDefinition::class,
+        'product_display_orders' => ProductDisplayOrderCsvImportDefinition::class,
         'purchase_receipts' => PurchaseReceiptCsvImportDefinition::class,
         'stock_operations' => StockOperationCsvImportDefinition::class,
         'shipments' => ShipmentCsvImportDefinition::class,

@@ -28,7 +28,10 @@ class ProductGroupRequest extends FormRequest
 
             return $attribute;
         })->all();
-        $this->merge(['attributes' => $attributes]);
+        $this->merge([
+            'attributes' => $attributes,
+            'display_order' => $this->input('display_order') === '' ? null : $this->input('display_order'),
+        ]);
     }
 
     public function rules(): array
@@ -37,6 +40,7 @@ class ProductGroupRequest extends FormRequest
             ...ProductImageInput::rules('product_group_id', $this->route('product_group')?->id, 1),
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'display_order' => ['nullable', 'integer', 'min:0', 'max:999999'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'lock_version' => [$this->route('product_group') ? 'required' : 'nullable', 'integer', 'min:0'],
             'attributes' => ['present', 'array', 'max:20'],
@@ -86,6 +90,9 @@ class ProductGroupRequest extends FormRequest
             'name.required' => '基本商品名を入力してください。',
             'name.max' => '基本商品名は150文字以内で入力してください。',
             'description.max' => '説明は2000文字以内で入力してください。',
+            'display_order.integer' => '表示順は0〜999999の整数で入力してください。',
+            'display_order.min' => '表示順は0〜999999の整数で入力してください。',
+            'display_order.max' => '表示順は0〜999999の整数で入力してください。',
             'status.in' => '有効または無効を選択してください。',
             'lock_version.required' => '画面を再読み込みしてから保存してください。',
             'attributes.max' => '属性は20件以内で設定してください。',

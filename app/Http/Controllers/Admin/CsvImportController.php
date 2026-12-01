@@ -197,6 +197,21 @@ class CsvImportController extends Controller
     {
         $type = (string) $request->route('csv_import_type');
         $context = match ($type) {
+            'product_display_orders' => [
+                'type' => $type,
+                'title' => '商品表示順CSV変更',
+                'description' => '基本商品と単独販売商品の表示順をCSVで一括変更します。',
+                'parent_label' => '販売商品管理',
+                'parent_url' => '/admin/products',
+                'base_url' => '/admin/products/display-orders/csv-imports',
+                'page_prefix' => 'Admin/Products/CsvImports',
+                'help' => [
+                    'ダウンロードしたCSVの「表示順」だけを編集してください。行を削除した対象は変更されません。',
+                    '基本商品に属する販売商品は基本商品単位で設定します。基本商品に属していない販売商品は販売商品単位で設定します。',
+                    '表示順は0～999999の整数です。小さい数ほど先に表示し、空欄は未設定に戻します。',
+                    '対象種別・対象ID・商品コード・商品名・更新番号は照合に使用するため変更しないでください。',
+                ],
+            ],
             'products' => [
                 'type' => $type,
                 'title' => '販売商品CSV取込',
@@ -265,6 +280,11 @@ class CsvImportController extends Controller
         $context['type_label'] = config("csv-imports.types.{$type}", $type);
         $context['fields'] = config("csv-imports.field_descriptions.{$type}", []);
         $context['template_available'] = $registry?->has($type) ?? false;
+        $context['template_section_title'] = $type === 'product_display_orders' ? '現在の表示順CSV・項目説明' : 'CSVひな形・項目説明';
+        $context['template_download_label'] = $type === 'product_display_orders' ? '現在の表示順CSVをダウンロード' : 'CSVひな形をダウンロード';
+        $context['template_description'] = $type === 'product_display_orders'
+            ? 'ダウンロードしたCSVの「表示順」だけを編集し、不要な行は削除してアップロードしてください。'
+            : 'ひな形の列名と順番は変更せず、2行目以降にデータを入力してください。';
 
         return $context;
     }

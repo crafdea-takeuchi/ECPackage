@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 // imagesUrl を渡すと、追加・差し替え・説明の変更・並べ替え・削除を操作した時点でサーバーへ保存する（販売商品）。
 // 渡さない場合は、選んだファイルを v-model に持ち、親フォームの保存時にまとめて送る（基本商品）。
-const props = defineProps({ modelValue: { type: Array, default: () => [] }, disabled: Boolean, maxImages: { type: Number, default: 5 }, title: { type: String, default: '商品画像' }, imagesUrl: { type: String, default: '' } });
+const props = defineProps({ modelValue: { type: Array, default: () => [] }, disabled: Boolean, maxImages: { type: Number, default: 5 }, title: { type: String, default: '商品画像' }, description: { type: String, default: '' }, imagesUrl: { type: String, default: '' } });
 const emit = defineEmits(['update:modelValue', 'reset']);
 // 削除・並べ替えなど、アップロード以外の操作のエラー（画像欄の上に表示）。
 const error = ref('');
@@ -188,7 +188,7 @@ onBeforeUnmount(() => previews.forEach(url => URL.revokeObjectURL(url)));
 <template>
   <fieldset :disabled="disabled" class="mt-8 min-w-0 border-t border-slate-200 pt-6">
     <legend class="px-1 text-lg font-semibold">{{ title }}</legend>
-    <p class="mb-4 text-sm leading-6 text-slate-500">最大{{ maxImages }}枚、1枚5MBまで。JPEG・PNG・WebP・GIFに対応します。先頭が代表画像です。{{ imagesUrl ? '画像の追加・差し替え・削除・並べ替え・説明の変更は、操作した時点で保存されます。' : '変更は商品を保存したときに反映されます。' }}</p>
+    <p class="mb-4 text-sm leading-6 text-slate-500">{{ description || ('最大' + maxImages + '枚、1枚5MBまで。JPEG・PNG・WebP・GIFに対応します。先頭が代表画像です。' + (imagesUrl ? '画像の追加・差し替え・削除・並べ替え・説明の変更は、操作した時点で保存されます。' : '変更は商品を保存したときに反映されます。')) }}</p>
     <p v-if="error" role="alert" class="mb-4 text-sm text-red-700">{{ error }}</p>
     <div class="grid gap-4 sm:grid-cols-2">
       <div v-for="(row, index) in modelValue" :key="row.key || row.id" class="rounded-xl border border-slate-200 p-4">

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import FormField from './FormField.vue';
 const props = defineProps({ admin: Boolean, adminRoles: { type: Array, default: () => [] }, canCreateAdmin: Boolean });
-const form = useForm({ name: '', email: '', password: '', password_confirmation: '', ...(props.admin ? { role: 'customer', admin_role_id: null } : {}) });
+const form = useForm({ name: '', name_kana: '', email: '', password: '', password_confirmation: '', ...(props.admin ? { role: 'customer', admin_role_id: null } : {}) });
 // 権限の選択肢。追加したロールは「staff:ロールID」として選び、送信時に role と admin_role_id に分ける。
 const selectedRole = ref('customer');
 const roleError = computed(() => form.errors.role || form.errors.admin_role_id);
@@ -18,7 +18,8 @@ function submit() {
 </script>
 <template>
   <form class="space-y-5" @submit.prevent="submit">
-    <FormField id="name" v-model="form.name" label="お名前" autocomplete="name" :error="form.errors.name" />
+    <FormField id="name" v-model="form.name" label="お名前" autocomplete="name" placeholder="例：山田 太郎" :error="form.errors.name" />
+    <FormField id="name_kana" v-model="form.name_kana" label="フリガナ" placeholder="例：ヤマダ タロウ" hint="全角カタカナで入力してください。" :error="form.errors.name_kana" />
     <FormField id="email" v-model="form.email" label="メールアドレス" type="email" autocomplete="email" :error="form.errors.email" />
     <div v-if="admin">
       <label for="role" class="mb-2 block text-sm font-medium">権限</label>

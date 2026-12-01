@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
@@ -22,7 +23,7 @@ class AuthenticationTest extends TestCase
 
     private function account(): array
     {
-        return ['name' => 'テスト利用者', 'email' => 'new@example.test', 'password' => 'Example-pass123', 'password_confirmation' => 'Example-pass123'];
+        return ['name' => 'テスト利用者', 'name_kana' => 'ﾃｽﾄ ﾕｰｻﾞｰ', 'email' => 'new@example.test', 'password' => 'Example-pass123', 'password_confirmation' => 'Example-pass123'];
     }
 
     #[TestWith(['/login', 'Auth/Login'])]
@@ -40,6 +41,7 @@ class AuthenticationTest extends TestCase
         $this->post('/register', $this->account())->assertRedirect('/email/verify');
         $user = User::where('email', 'new@example.test')->firstOrFail();
         $this->assertSame('customer', $user->role);
+        $this->assertSame('テスト ユーザー', $user->name_kana);
         $this->assertNull($user->email_verified_at);
         $this->assertTrue(Hash::check('Example-pass123', $user->password));
         $this->assertAuthenticatedAs($user);
@@ -56,13 +58,13 @@ class AuthenticationTest extends TestCase
     public function test_registration_rejects_duplicate_email_and_invalid_password(): void
     {
         User::factory()->create(['email' => 'new@example.test']);
-        $this->post('/register', [...$this->account(), 'password' => 'short'])->assertSessionHasErrors(['email', 'password']);
+        $this->post('/register', [...$this->account(), 'name_kana' => 'てすとゆーざー', 'password' => 'short'])->assertSessionHasErrors(['email', 'name_kana', 'password']);
         $this->assertDatabaseCount('users', 1);
     }
 
     public function test_missing_registration_fields_have_japanese_errors(): void
     {
-        $this->post('/register', [])->assertSessionHasErrors(['name' => 'お名前を入力してください。', 'email' => 'メールアドレスを入力してください。', 'password' => 'パスワードを入力してください。']);
+        $this->post('/register', [])->assertSessionHasErrors(['name' => 'お名前を入力してください。', 'name_kana' => 'フリガナを入力してください。', 'email' => 'メールアドレスを入力してください。', 'password' => 'パスワードを入力してください。']);
         $this->assertDatabaseCount('users', 0);
     }
 
@@ -95,7 +97,10 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->admin()->create();
         $this->post($url, ['email' => $user->email, 'password' => 'password'])->assertRedirect('/admin');
-        $this->get('/admin')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Admin/Dashboard')->missing('users.data.0.password'));
+        $this->get('/admin')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Dashboard')
+            ->where('users.data.0.is_current_user', true)
+            ->missing('users.data.0.password'));
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Home')->where('auth.user.role', 'admin')->missing('auth.user.password'));
     }
 
@@ -132,6 +137,7 @@ class AuthenticationTest extends TestCase
         $this->actingAs($admin)->post('/admin/users', [...$this->account(), 'role' => $role])->assertRedirect('/admin');
         $user = User::where('email', 'new@example.test')->firstOrFail();
         $this->assertSame($role, $user->role);
+        $this->assertSame('テスト ユーザー', $user->name_kana);
         $this->assertNotNull($user->email_verified_at);
         $this->assertAuthenticatedAs($admin);
         Notification::assertNotSentTo($user, VerifyEmail::class);
@@ -141,6 +147,146 @@ class AuthenticationTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create())->post('/admin/users', [...$this->account(), 'role' => 'superuser'])->assertSessionHasErrors('role');
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_only_verified_admin_can_send_password_reset_mail_from_account_list(): void
+    {
+        Notification::fake();
+        $target = User::factory()->create();
+
+        $this->post(route('admin.users.password-reset', $target))->assertRedirect('/admin/login');
+
+        $this->actingAs(User::factory()->create())
+            ->post(route('admin.users.password-reset', $target))
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->admin()->unverified()->create())
+            ->post(route('admin.users.password-reset', $target))
+            ->assertRedirect('/email/verify');
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_admin_can_send_password_reset_mail_from_account_list(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create(['name' => '再設定対象']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.users.password-reset', $target))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', '再設定対象さんへパスワード再設定メールを送信しました。');
+
+        Notification::assertSentTo($target, ResetPassword::class, function (ResetPassword $notification) use ($target): bool {
+            return Password::tokenExists($target, $notification->token);
+        });
+        Notification::assertNotSentTo($admin, ResetPassword::class);
+        $this->assertNotNull($target->fresh()->admin_password_reset_sent_at);
+
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page
+            ->where('users.data.0.id', $target->id)
+            ->where('users.data.0.admin_password_reset_sent_at', fn (mixed $value): bool => is_string($value) && $value !== ''));
+    }
+
+    public function test_deleted_account_cannot_receive_password_reset_mail_from_account_list(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create();
+        $target->delete();
+
+        $this->actingAs($admin)
+            ->post('/admin/users/'.$target->id.'/password-reset')
+            ->assertNotFound();
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_only_verified_admin_can_delete_accounts(): void
+    {
+        $target = User::factory()->create();
+
+        $this->delete('/admin/users/'.$target->id)->assertRedirect('/admin/login');
+
+        $this->actingAs(User::factory()->create())
+            ->delete('/admin/users/'.$target->id)
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->admin()->unverified()->create())
+            ->delete('/admin/users/'.$target->id)
+            ->assertRedirect('/email/verify');
+
+        $this->assertDatabaseHas('users', ['id' => $target->id]);
+    }
+
+    public function test_admin_can_soft_delete_account_and_disable_authentication(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create(['email' => 'deleted@example.test']);
+        DB::table('sessions')->insert(['id' => 'target-session', 'user_id' => $target->id, 'payload' => '', 'last_activity' => time()]);
+        DB::table('password_reset_tokens')->insert(['email' => $target->email, 'token' => 'token', 'created_at' => now()]);
+
+        $this->actingAs($admin)
+            ->delete('/admin/users/'.$target->id)
+            ->assertRedirect('/admin')
+            ->assertSessionHas('status', 'アカウントを削除しました。');
+
+        $this->assertSoftDeleted('users', ['id' => $target->id]);
+        $this->assertNull(User::find($target->id));
+        $this->assertNotNull(User::withTrashed()->find($target->id));
+        $this->assertDatabaseMissing('sessions', ['id' => 'target-session']);
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $target->email]);
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page
+            ->where('counts.all', 1)
+            ->where('users.total', 1)
+            ->where('users.data.0.id', $admin->id));
+
+        $this->post('/logout')->assertRedirect('/');
+        $this->post('/login', ['email' => $target->email, 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+        $this->post('/register', [...$this->account(), 'email' => $target->email])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_admin_cannot_delete_their_own_account(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->delete('/admin/users/'.$admin->id)
+            ->assertSessionHasErrors(['user' => '現在ログイン中のアカウントは削除できません。']);
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_account_with_business_history_is_soft_deleted_and_history_keeps_user(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create();
+        $order = Order::factory()->create(['customer_id' => $target->id, 'created_by' => $admin->id]);
+        DB::table('sessions')->insert(['id' => 'target-history-session', 'user_id' => $target->id, 'payload' => '', 'last_activity' => time()]);
+
+        $this->actingAs($admin)
+            ->delete('/admin/users/'.$target->id)
+            ->assertRedirect('/admin')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSoftDeleted('users', ['id' => $target->id]);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'customer_id' => $target->id]);
+        $this->assertDatabaseMissing('sessions', ['id' => 'target-history-session']);
+        $this->assertSame($target->id, $order->fresh()->customer->id);
+
+        $this->get('/admin/orders')->assertInertia(fn (Assert $page) => $page
+            ->where('orders.data.0.customer.id', $target->id)
+            ->where('customers', []));
+        $this->get('/admin/orders/'.$order->id.'/edit')->assertInertia(fn (Assert $page) => $page
+            ->where('order.customer.id', $target->id)
+            ->where('customers.0.id', $target->id));
     }
 
     public function test_login_attempts_are_limited(): void

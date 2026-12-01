@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
@@ -25,6 +26,11 @@ class Category extends Model
         return $this->belongsToMany(Product::class);
     }
 
+    public function images(): HasMany
+    {
+        return $this->hasMany(ProductImage::class)->orderBy('id');
+    }
+
     /** @return list<array<string, mixed>> */
     public static function treeOptions(?Collection $nodes = null): array
     {
@@ -41,6 +47,7 @@ class Category extends Model
                     'sort_order' => $node->sort_order, 'status' => $node->status,
                     'effective_active' => $effectiveActive,
                     'products_count' => $node->products_count ?? 0,
+                    'image' => $node->relationLoaded('images') ? $node->images->first() : null,
                 ];
                 $visit($node->id, $path, $effectiveActive);
             }

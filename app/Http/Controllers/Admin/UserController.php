@@ -9,16 +9,23 @@ use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class UserController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         return Inertia::render('Admin/Dashboard', [
-            'users' => User::query()->with('adminRole:id,name')->latest('id')->paginate(15)
-                ->through(fn (User $user) => [...$user->only('id', 'name', 'email', 'role', 'email_verified_at'), 'role_label' => $user->roleLabel()]),
+            'users' => User::query()->with('adminRole:id,name')->latest('id')->paginate(15)->through(fn (User $user): array => [
+                ...$user->only('id', 'name', 'name_kana', 'email', 'role', 'email_verified_at', 'admin_password_reset_sent_at'),
+                'role_label' => $user->roleLabel(),
+                'is_current_user' => $user->is($request->user()),
+                'password_reset_url' => route('admin.users.password-reset', $user, false),
+            ]),
             'counts' => [
                 'all' => User::count(),
                 'customers' => User::where('role', 'customer')->count(),
@@ -38,7 +45,7 @@ class UserController extends Controller
 
     public function store(AccountRequest $request): RedirectResponse
     {
-        $user = new User($request->safe()->only(['name', 'email', 'password']));
+        $user = new User($request->safe()->only(['name', 'name_kana', 'email', 'password']));
         $user->role = $request->validated('role');
         $user->admin_role_id = $user->role === 'staff' ? $request->validated('admin_role_id') : null;
         $user->email_verified_at = now();
@@ -46,5 +53,51 @@ class UserController extends Controller
         event(new Registered($user));
 
         return redirect()->route('admin.dashboard')->with('status', 'アカウントを作成しました。');
+    }
+
+    public function sendPasswordResetLink(Request $request, User $user): RedirectResponse
+    {
+        $this->ensureCanManage($request, $user);
+        $status = Password::sendResetLink(['email' => $user->email]);
+
+        if ($status !== Password::ResetLinkSent) {
+            throw ValidationException::withMessages([
+                'user' => $status === Password::ResetThrottled
+                    ? '再設定メールは送信済みです。しばらく待ってからもう一度お試しください。'
+                    : 'パスワード再設定メールを送信できませんでした。',
+            ]);
+        }
+
+        $user->forceFill(['admin_password_reset_sent_at' => now()])->save();
+
+        return back()->with('status', $user->name.'さんへパスワード再設定メールを送信しました。');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        $this->ensureCanManage($request, $user);
+        if ($user->is($request->user())) {
+            throw ValidationException::withMessages([
+                'user' => '現在ログイン中のアカウントは削除できません。',
+            ]);
+        }
+
+        DB::transaction(function () use ($user): void {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            DB::table('sessions')->where('user_id', $lockedUser->id)->delete();
+            DB::table('password_reset_tokens')->where('email', $lockedUser->email)->delete();
+            $lockedUser->delete();
+        }, 3);
+
+        return to_route('admin.dashboard')->with('status', 'アカウントを削除しました。');
+    }
+
+    /**
+     * 管理者アカウントの削除や再設定メールの送信は、管理者だけができる。
+     */
+    private function ensureCanManage(Request $request, User $user): void
+    {
+        abort_if($user->isAdmin() && ! $request->user()->isAdmin(), 403, '管理者アカウントは管理者だけが操作できます。');
     }
 }

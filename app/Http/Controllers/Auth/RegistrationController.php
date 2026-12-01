@@ -13,7 +13,7 @@ class RegistrationController extends Controller
 {
     public function store(AccountRequest $request): RedirectResponse
     {
-        $user = User::create($request->safe()->only(['name', 'email', 'password']));
+        $user = User::create($request->safe()->only(['name', 'name_kana', 'email', 'password']));
         event(new Registered($user));
         Auth::login($user);
         $request->session()->regenerate();

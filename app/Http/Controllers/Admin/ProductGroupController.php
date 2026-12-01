@@ -24,7 +24,7 @@ class ProductGroupController extends Controller
                 'products as public_products_count' => fn ($query) => $query->where('registration_status', 'confirmed')->where('publication_status', 'public'),
                 'products as private_products_count' => fn ($query) => $query->where('publication_status', 'private'),
                 'products as stocked_products_count' => fn ($query) => $query->whereIn('products.id', AdminProductStock::query()->whereRaw(AdminProductStock::expression().' > 0')->select('products.id')),
-            ])->withMin('products', 'default_sale_price')->withMax('products', 'default_sale_price')->orderBy('name')->get()
+            ])->withMin('products', 'default_sale_price')->withMax('products', 'default_sale_price')->orderByRaw('display_order IS NULL')->orderBy('display_order')->orderBy('name')->get()
                 ->each(fn ($group) => $group->setAttribute('show_url', route('admin.product-groups.show', $group, false))->setAttribute('edit_url', route('admin.product-groups.edit', $group, false))),
         ]);
     }
@@ -62,7 +62,7 @@ class ProductGroupController extends Controller
     public function store(ProductGroupRequest $request, SyncProductImages $images): RedirectResponse
     {
         $group = $images->handle($request->validated('images'), fn () => DB::transaction(function () use ($request, $images): ProductGroup {
-            $group = ProductGroup::create($request->safe()->only(['name', 'description', 'status']));
+            $group = ProductGroup::create($request->safe()->only(['name', 'description', 'display_order', 'status']));
             $this->syncDefinitions($request, $group);
             $images->sync($group, $request->validated('images'));
 
@@ -79,7 +79,7 @@ class ProductGroupController extends Controller
             if ($current->lock_version !== (int) $request->validated('lock_version')) {
                 throw ValidationException::withMessages(['lock_version' => '別の画面で更新されています。再読み込みして内容を確認してください。']);
             }
-            $current->fill($request->safe()->only(['name', 'description', 'status']));
+            $current->fill($request->safe()->only(['name', 'description', 'display_order', 'status']));
             $current->lock_version++;
             $current->save();
             $this->syncDefinitions($request, $current);

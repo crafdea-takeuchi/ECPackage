@@ -40,16 +40,16 @@ class Shipment extends Model
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
     }
 
     public function shipper(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'shipped_by');
+        return $this->belongsTo(User::class, 'shipped_by')->withTrashed();
     }
 
     public function canceller(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'cancelled_by');
+        return $this->belongsTo(User::class, 'cancelled_by')->withTrashed();
     }
 }

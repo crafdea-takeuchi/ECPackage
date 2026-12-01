@@ -23,11 +23,11 @@ class AdminRoleManagementTest extends TestCase
     }
 
     /**
-     * @return array{name: string, email: string, password: string, password_confirmation: string}
+     * @return array{name: string, name_kana: string, email: string, password: string, password_confirmation: string}
      */
     private function account(): array
     {
-        return ['name' => '山田 花子', 'email' => 'hanako@example.com', 'password' => 'password1234', 'password_confirmation' => 'password1234'];
+        return ['name' => '山田 花子', 'name_kana' => 'ヤマダ ハナコ', 'email' => 'hanako@example.com', 'password' => 'password1234', 'password_confirmation' => 'password1234'];
     }
 
     public function test_settings_hub_links_to_role_settings_for_admins(): void
@@ -217,5 +217,25 @@ class AdminRoleManagementTest extends TestCase
         $this->post(route('admin.users.store'), [...$this->account(), 'role' => 'staff', 'admin_role_id' => $role->id])
             ->assertSessionHasNoErrors();
         $this->assertDatabaseHas('users', ['email' => 'hanako@example.com', 'role' => 'staff']);
+    }
+
+    public function test_staff_with_account_screen_cannot_delete_or_reset_admin_accounts(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = User::factory()->create();
+        $this->actingAs($this->staff([AdminScreen::Users]));
+
+        $this->post(route('admin.users.password-reset', $admin))->assertForbidden();
+        $this->delete(route('admin.users.destroy', $admin))->assertForbidden();
+        $this->assertNotSoftDeleted($admin);
+        $this->assertNull($admin->refresh()->admin_password_reset_sent_at);
+
+        $this->delete(route('admin.users.destroy', $customer))->assertRedirect(route('admin.dashboard'));
+        $this->assertSoftDeleted($customer);
+    }
+
+    public function test_staff_cannot_withdraw_like_a_customer(): void
+    {
+        $this->actingAs($this->staff([AdminScreen::Orders]))->get('/account/withdrawal')->assertForbidden();
     }
 }

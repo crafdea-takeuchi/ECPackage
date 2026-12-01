@@ -10,13 +10,13 @@ class ProductGroup extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'description', 'status'];
+    protected $fillable = ['name', 'description', 'display_order', 'status'];
 
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
     protected function casts(): array
     {
-        return ['lock_version' => 'integer'];
+        return ['lock_version' => 'integer', 'display_order' => 'integer'];
     }
 
     public function definitions(): HasMany

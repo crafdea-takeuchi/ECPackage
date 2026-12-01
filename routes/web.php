@@ -1,9 +1,12 @@
 <?php
 
+use App\Actions\Products\ListShopCategories;
+use App\Http\Controllers\Account\AccountWithdrawalController;
 use App\Http\Controllers\Admin\AdminRoleController;
 use App\Http\Controllers\Admin\BackorderController;
 use App\Http\Controllers\Admin\BankTransferSettingController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CategoryImageManagementController;
 use App\Http\Controllers\Admin\CsvImportController;
 use App\Http\Controllers\Admin\FeeSettingController;
 use App\Http\Controllers\Admin\GoogleAnalyticsSettingController;
@@ -38,7 +41,9 @@ use Inertia\Inertia;
 
 Route::get('/product-images/{productImage}/{variant}', [ProductImageController::class, 'show'])
     ->where('variant', 'full|thumbnail')->name('product-images.show');
-Route::inertia('/', 'Home')->name('home');
+Route::get('/', fn (ListShopCategories $categories) => Inertia::render('Home', [
+    'categories' => $categories->handle(),
+]))->name('home');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{product}', [ShopController::class, 'show'])->name('shop.show');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
@@ -59,6 +64,9 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
+    Route::get('/account/withdrawal', [AccountWithdrawalController::class, 'create'])->name('account.withdrawal.create');
+    Route::get('/account/withdrawal/confirm', [AccountWithdrawalController::class, 'confirm'])->name('account.withdrawal.confirm');
+    Route::delete('/account/withdrawal', [AccountWithdrawalController::class, 'destroy'])->middleware('throttle:3,1')->name('account.withdrawal.destroy');
     Route::get('/email/verify', fn (Request $request) => $request->user()->hasVerifiedEmail()
         ? redirect()->route($request->user()->canAccessAdmin() ? 'admin.dashboard' : 'home')
         : Inertia::render('Auth/VerifyEmail'))->name('verification.notice');
@@ -85,10 +93,17 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
         });
     };
     $registerCsvImportRoutes('products', 'products', 'products');
+    $registerCsvImportRoutes('products/display-orders', 'products.display-orders', 'product_display_orders');
     $registerCsvImportRoutes('purchase-receipts', 'purchase-receipts', 'purchase_receipts');
     $registerCsvImportRoutes('stock-operations', 'stock-operations', 'stock_operations');
     $registerCsvImportRoutes('shipments', 'shipments', 'shipments');
     Route::resource('categories', CategoryController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+    Route::scopeBindings()->controller(CategoryImageManagementController::class)->group(function (): void {
+        Route::post('categories/{category}/images', 'store')->middleware('throttle:60,1')->name('categories.images.store');
+        Route::post('categories/{category}/images/{image}/replace', 'replace')->middleware('throttle:60,1')->name('categories.images.replace');
+        Route::patch('categories/{category}/images/{image}', 'update')->name('categories.images.update');
+        Route::delete('categories/{category}/images/{image}', 'destroy')->name('categories.images.destroy');
+    });
     Route::resource('product-groups', ProductGroupController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::scopeBindings()->controller(ProductImageManagementController::class)->group(function (): void {
         Route::post('products/{product}/images', 'store')->middleware('throttle:60,1')->name('products.images.store');
@@ -130,4 +145,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::put('order-settings', [OrderSettingController::class, 'update'])->name('order-settings.update');
     Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->middleware('throttle:10,1')->name('users.store');
+    Route::post('/users/{user}/password-reset', [UserController::class, 'sendPasswordResetLink'])->middleware('throttle:6,1')->name('users.password-reset');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])->middleware('throttle:10,1')->name('users.destroy');
 });

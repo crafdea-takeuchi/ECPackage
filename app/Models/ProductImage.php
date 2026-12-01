@@ -23,6 +23,11 @@ class ProductImage extends Model
         return $this->belongsTo(ProductGroup::class, 'product_group_id');
     }
 
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

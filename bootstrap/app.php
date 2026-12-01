@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [ApplySystemSettings::class, HandleInertiaRequests::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => route($request->is('admin*') ? 'admin.login' : 'login'));
-        $middleware->redirectUsersTo(fn (Request $request) => route($request->user()?->isAdmin() ? 'admin.dashboard' : 'home'));
+        $middleware->redirectUsersTo(fn (Request $request) => route($request->user()?->canAccessAdmin() ? 'admin.dashboard' : 'home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(array_keys(BankTransferDetails::FIELDS));

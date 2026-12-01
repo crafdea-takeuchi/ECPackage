@@ -88,7 +88,7 @@ function linkClasses(href, exact = false) {
         注文履歴
       </Link>
       <Link
-        v-if="page.props.auth.user?.role === 'admin'"
+        v-if="page.props.auth.adminScreens?.length"
         href="/admin"
         :class="linkClasses('/admin')"
         @click="emit('close')"

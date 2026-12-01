@@ -10,7 +10,7 @@ class CheckoutRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null && ! $this->user()->isAdmin() && $this->user()->hasVerifiedEmail();
+        return $this->user() !== null && ! $this->user()->canAccessAdmin() && $this->user()->hasVerifiedEmail();
     }
 
     protected function prepareForValidation(): void

@@ -6,24 +6,24 @@ import AppLayout from './AppLayout.vue';
 
 const page = usePage();
 const sidebarOpen = ref(false);
-const groups = [
+const allGroups = [
   {
     label: '商品登録・管理',
     description: '販売する商品の情報を整える',
     links: [
-      { href: '/admin/products', label: '販売商品', prefix: '/admin/products' },
-      { href: '/admin/product-groups', label: '基本商品・属性', prefix: '/admin/product-groups' },
-      { href: '/admin/categories', label: '商品分類', prefix: '/admin/categories' },
+      { href: '/admin/products', label: '販売商品', prefix: '/admin/products', screen: 'products' },
+      { href: '/admin/product-groups', label: '基本商品・属性', prefix: '/admin/product-groups', screen: 'product-groups' },
+      { href: '/admin/categories', label: '商品分類', prefix: '/admin/categories', screen: 'categories' },
     ],
   },
   {
     label: '仕入・在庫管理',
     description: '入荷からロット在庫、出庫までを管理する',
     links: [
-      { href: '/admin/suppliers', label: '仕入先', prefix: '/admin/suppliers' },
-      { href: '/admin/purchase-receipts', label: '入庫', prefix: '/admin/purchase-receipts' },
-      { href: '/admin/inventory-lots', label: 'ロット在庫', prefix: '/admin/inventory-lots' },
-      { href: '/admin/stock-operations', label: '出庫・在庫調整', prefix: '/admin/stock-operations' },
+      { href: '/admin/suppliers', label: '仕入先', prefix: '/admin/suppliers', screen: 'suppliers' },
+      { href: '/admin/purchase-receipts', label: '入庫', prefix: '/admin/purchase-receipts', screen: 'purchase-receipts' },
+      { href: '/admin/inventory-lots', label: 'ロット在庫', prefix: '/admin/inventory-lots', screen: 'inventory-lots' },
+      { href: '/admin/stock-operations', label: '出庫・在庫調整', prefix: '/admin/stock-operations', screen: 'stock-operations' },
     ],
   },
 
@@ -31,19 +31,24 @@ const groups = [
     label: '注文・顧客管理',
     description: '受注の進捗と利用者を管理する',
     links: [
-      { href: '/admin/orders', label: '注文', prefix: '/admin/orders' },
-      { href: '/admin/shipments', label: '発送', prefix: '/admin/shipments' },
-      { href: '/admin/backorders', label: '取り寄せ', prefix: '/admin/backorders' },
-      { href: '/admin/order-settings', label: '注文設定', prefix: '/admin/order-settings' },
-      { href: '/admin', label: 'アカウント', exact: true },
+      { href: '/admin/orders', label: '注文', prefix: '/admin/orders', screen: 'orders' },
+      { href: '/admin/shipments', label: '発送', prefix: '/admin/shipments', screen: 'shipments' },
+      { href: '/admin/backorders', label: '取り寄せ', prefix: '/admin/backorders', screen: 'backorders' },
+      { href: '/admin/order-settings', label: '注文設定', prefix: '/admin/order-settings', screen: 'order-settings' },
+      { href: '/admin', label: 'アカウント', exact: true, screen: 'users' },
     ],
   },
   {
     label: '設定',
     description: '注文と各種設定を管理する',
-    links: [{ href: page.props.adminSettingsUrl, label: '各種設定', prefix: page.props.adminSettingsUrl, icon: 'settings' }],
+    links: [{ href: page.props.adminSettingsUrl, label: '各種設定', prefix: page.props.adminSettingsUrl, icon: 'settings', screen: 'settings' }],
   },
 ];
+// ロールで許可された画面だけをメニューに出す。
+const allowedScreens = new Set(page.props.auth.adminScreens ?? []);
+const groups = allGroups
+  .map(group => ({ ...group, links: group.links.filter(link => allowedScreens.has(link.screen)) }))
+  .filter(group => group.links.length);
 
 function isActive(link) {
   const path = page.url.split('?')[0];

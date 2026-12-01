@@ -14,7 +14,7 @@ class CustomerOrderController extends Controller
 {
     public function index(Request $request): Response
     {
-        abort_if($request->user()->isAdmin(), 403);
+        abort_if($request->user()->canAccessAdmin(), 403);
 
         return Inertia::render('Orders/Index', [
             'orders' => Order::whereBelongsTo($request->user(), 'customer')->withCount('lines')->latest('ordered_on')->latest('id')->paginate(20),
@@ -23,7 +23,7 @@ class CustomerOrderController extends Controller
 
     public function show(Request $request, Order $order, CalculateTaxes $calculateTaxes): Response
     {
-        abort_if($request->user()->isAdmin(), 403);
+        abort_if($request->user()->canAccessAdmin(), 403);
         abort_unless($order->customer_id === $request->user()->id, 404);
         if ($order->payment_method === 'bank_transfer') {
             $order->makeVisible('bank_transfer_snapshot');

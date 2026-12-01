@@ -13,7 +13,7 @@ class VerificationController extends Controller
     {
         $request->fulfill();
 
-        return redirect()->route($request->user()->isAdmin() ? 'admin.dashboard' : 'home')->with('status', 'メールアドレスの確認が完了しました。');
+        return redirect()->route($request->user()->canAccessAdmin() ? 'admin.dashboard' : 'home')->with('status', 'メールアドレスの確認が完了しました。');
     }
 
     public function store(Request $request): RedirectResponse

@@ -41,7 +41,7 @@ async function renderPage(component, props) {
   let html;
   await createInertiaApp({
     page: { component: 'Test', url: '/admin/settings', version: null, props: {
-      auth: { user: { id: 1, name: '管理者', role: 'admin', email_verified_at: '2026-11-16' } },
+      auth: { user: { id: 1, name: '管理者', role: 'admin', email_verified_at: '2026-11-16' }, adminScreens: ['products', 'product-groups', 'categories', 'suppliers', 'purchase-receipts', 'inventory-lots', 'stock-operations', 'orders', 'shipments', 'backorders', 'order-settings', 'users', 'settings'] },
       flash: { status: null }, cart: { count: 0 }, errors: {}, adminSettingsUrl: '/admin/settings', systemName: 'EC02', ...props,
     } },
     render: () => '', resolve: () => component,
@@ -77,6 +77,16 @@ test('settings entry preserves admin menus and uses responsive cards without dea
   for (const hidden of ['単位管理', '税率管理', '在庫・期限設定', '準備中']) assert.ok(!html.includes(hidden), hidden);
   assert.ok(html.includes('****890'));
   assert.ok(!html.includes('001234567890'));
+});
+
+test('staff see only the admin menus their role allows', async () => {
+  const html = await renderPage(Settings, {
+    auth: { user: { id: 2, name: '設定担当', role: 'staff', email_verified_at: '2026-11-16' }, adminScreens: ['orders', 'settings'] },
+    cards: [],
+  });
+  assert.ok(html.includes('href="/admin/orders"'));
+  assert.ok(html.includes('href="/admin/settings"'));
+  for (const hidden of ['href="/admin/products"', 'href="/admin/suppliers"', 'href="/admin/shipments"', 'href="/admin/order-settings"','商品登録・管理', '仕入・在庫管理']) assert.ok(!html.includes(hidden), hidden);
 });
 
 test('system name form shows the saved value and validation next to the text field', async () => {

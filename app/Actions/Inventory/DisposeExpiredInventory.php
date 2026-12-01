@@ -2,6 +2,7 @@
 
 namespace App\Actions\Inventory;
 
+use App\Enums\AdminScreen;
 use App\Models\InventoryLot;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,7 @@ class DisposeExpiredInventory
      */
     public function handle(array $data, User $actor): array
     {
-        abort_unless($actor->isAdmin(), 403);
+        abort_unless($actor->canAccessAdminScreen(AdminScreen::InventoryLots), 403);
         Validator::make($data, self::confirmationRules(), self::confirmationMessages())->validate();
 
         return DB::transaction(function () use ($data, $actor): array {

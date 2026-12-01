@@ -24,7 +24,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('access-admin', fn (User $user): bool => $user->isAdmin());
+        Gate::define('access-admin', fn (User $user): bool => $user->canAccessAdmin());
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(30)->by($request->ip()),
             Limit::perMinute(5)->by(mb_strtolower((string) $request->input('email')).'|'.$request->ip()),

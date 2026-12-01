@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminRoleController;
 use App\Http\Controllers\Admin\BackorderController;
 use App\Http\Controllers\Admin\BankTransferSettingController;
 use App\Http\Controllers\Admin\CategoryController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\Shop\CartController;
 use App\Http\Controllers\Shop\CheckoutController;
 use App\Http\Controllers\Shop\CustomerOrderController;
 use App\Http\Controllers\Shop\ShopController;
+use App\Http\Middleware\AuthorizeAdminScreen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -58,7 +60,7 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
     Route::get('/email/verify', fn (Request $request) => $request->user()->hasVerifiedEmail()
-        ? redirect()->route($request->user()->isAdmin() ? 'admin.dashboard' : 'home')
+        ? redirect()->route($request->user()->canAccessAdmin() ? 'admin.dashboard' : 'home')
         : Inertia::render('Auth/VerifyEmail'))->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'update'])->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
     Route::post('/email/verification-notification', [VerificationController::class, 'store'])->middleware('throttle:6,1')->name('verification.send');
@@ -69,7 +71,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/orders/{order}', [CustomerOrderController::class, 'show'])->name('orders.show');
     });
 });
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 'verified'])->group(function (): void {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 'verified', AuthorizeAdminScreen::class])->group(function (): void {
     Route::get('/', [UserController::class, 'index'])->name('dashboard');
     $registerCsvImportRoutes = function (string $prefix, string $name, string $type): void {
         Route::prefix($prefix.'/csv-imports')->name($name.'.csv-imports.')->group(function () use ($type): void {
@@ -123,8 +125,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::put('settings/fees', [FeeSettingController::class, 'update'])->name('settings.fees.update');
     Route::get('settings/bank-transfer', [BankTransferSettingController::class, 'edit'])->name('settings.bank-transfer.edit');
     Route::put('settings/bank-transfer', [BankTransferSettingController::class, 'update'])->name('settings.bank-transfer.update');
+    Route::resource('settings/roles', AdminRoleController::class)->except(['show'])->parameters(['roles' => 'role'])->names('settings.roles');
     Route::get('order-settings', [OrderSettingController::class, 'edit'])->name('order-settings.edit');
     Route::put('order-settings', [OrderSettingController::class, 'update'])->name('order-settings.update');
-    Route::inertia('/users/create', 'Admin/CreateUser')->name('users.create');
+    Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->middleware('throttle:10,1')->name('users.store');
 });

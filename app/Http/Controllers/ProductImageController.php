@@ -13,7 +13,7 @@ class ProductImageController extends Controller
     public function show(Request $request, ProductImage $productImage, string $variant): StreamedResponse
     {
         $product = $productImage->product;
-        $admin = $request->user()?->isAdmin() && $request->user()->hasVerifiedEmail();
+        $admin = $request->user()?->canAccessAdmin() && $request->user()->hasVerifiedEmail();
         $public = $product ? ProductSchedule::visible($product, false) : $productImage->group?->products()->publiclyVisible()->exists();
         abort_unless($admin || $public, 404);
         $disk = Storage::disk($productImage->disk);

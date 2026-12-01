@@ -21,7 +21,7 @@ class CategoryBrowseTest extends TestCase
         ], $overrides));
     }
 
-    public function test_category_page_lists_only_effective_categories_with_public_products_in_tree_order(): void
+    public function test_category_page_lists_effective_categories_including_empty_ones_in_tree_order(): void
     {
         $later = Category::factory()->create(['name' => 'オーラルケア', 'sort_order' => 20]);
         $child = Category::factory()->create(['name' => '歯ブラシ', 'parent_id' => $later->id, 'sort_order' => 5]);
@@ -42,7 +42,7 @@ class CategoryBrowseTest extends TestCase
 
         $this->get(route('home'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Home')
-            ->has('categories', 2)
+            ->has('categories', 4)
             ->where('categories.0.name', '各種洗浄剤')
             ->where('categories.0.product_count', 1)
             ->where('categories.0.children', [])
@@ -50,9 +50,11 @@ class CategoryBrowseTest extends TestCase
             ->where('categories.1.product_count', 1)
             ->has('categories.1.children', 1)
             ->where('categories.1.children.0.name', '歯ブラシ')
-            ->where('categories.1.children.0.shop_url', '/shop?category_id='.$child->id));
-
-        $this->assertNotNull($empty);
+            ->where('categories.1.children.0.shop_url', '/shop?category_id='.$child->id)
+            ->where('categories.2.name', '商品なし')
+            ->where('categories.2.product_count', 0)
+            ->where('categories.3.name', '非公開商品のみ')
+            ->where('categories.3.product_count', 0));
     }
 
     public function test_parent_filter_includes_active_descendants_without_duplicates(): void

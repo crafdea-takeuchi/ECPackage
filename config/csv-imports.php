@@ -26,7 +26,7 @@ return [
             ['name' => '対象ID', 'requirement' => '必須', 'description' => '更新対象を一意に識別するIDです。ダウンロードした値は変更しないでください。', 'example' => '12'],
             ['name' => '商品コード', 'requirement' => '確認用', 'description' => '販売商品の照合に使用します。基本商品では空欄です。ダウンロードした値は変更しないでください。', 'example' => 'PAN-001'],
             ['name' => '商品名', 'requirement' => '確認用', 'description' => '対象商品の照合に使用します。ダウンロードした値は変更しないでください。', 'example' => '鉄フライパン'],
-            ['name' => '表示順', 'requirement' => '任意', 'description' => '0～999999の整数を入力します。小さい数ほど先に表示し、空欄は設定済み商品の後に表示します。', 'example' => '10'],
+            ['name' => '表示順', 'requirement' => '任意', 'description' => '1～999999の整数を入力します。小さい数ほど先に表示し、空欄は設定済み商品の後に表示します。', 'example' => '10'],
             ['name' => '更新番号', 'requirement' => '必須', 'description' => 'ダウンロード後の更新を検知する番号です。変更せず、そのまま取り込んでください。', 'example' => '0'],
         ],
         'products' => [

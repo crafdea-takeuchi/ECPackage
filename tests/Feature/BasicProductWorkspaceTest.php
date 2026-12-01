@@ -75,8 +75,8 @@ class BasicProductWorkspaceTest extends TestCase
         $this->post(route('admin.product-groups.store'), [
             ...$groupData,
             'name' => '不正な基本商品',
-            'display_order' => -1,
-        ])->assertSessionHasErrors(['display_order' => '表示順は0〜999999の整数で入力してください。']);
+            'display_order' => 0,
+        ])->assertSessionHasErrors(['display_order' => '表示順を指定する場合は1〜999999の整数で入力してください（空欄可）。']);
 
         $productData = [
             'name' => '単独商品',
@@ -109,8 +109,8 @@ class BasicProductWorkspaceTest extends TestCase
         $this->post(route('admin.products.store'), [
             ...$productData,
             'name' => '不正な販売商品',
-            'display_order' => 1000000,
-        ])->assertSessionHasErrors(['display_order' => '表示順は0〜999999の整数で入力してください。']);
+            'display_order' => 0,
+        ])->assertSessionHasErrors(['display_order' => '表示順を指定する場合は1〜999999の整数で入力してください（空欄可）。']);
     }
 
     public function test_group_summary_uses_all_members_and_includes_empty_groups(): void

@@ -120,7 +120,7 @@ class ProductDisplayOrderCsvImportTest extends TestCase
         $group = ProductGroup::factory()->create(['name' => '基本商品']);
         $grouped = Product::factory()->create(['name' => '所属商品', 'sku' => 'GROUPED-001', 'product_group_id' => $group->id]);
         $import = $this->makeImport([
-            $this->groupRow($group, '-1'),
+            $this->groupRow($group, '0'),
             $this->groupRow($group, '10'),
             $this->productRow($grouped, '20'),
         ]);
@@ -132,7 +132,7 @@ class ProductDisplayOrderCsvImportTest extends TestCase
             'csv_import_id' => $import->id,
             'row_number' => 2,
             'column' => '表示順',
-            'message' => '表示順は空欄、または0〜999999の整数で入力してください。',
+            'message' => '表示順は空欄、または1〜999999の整数で入力してください。',
         ]);
         $this->assertDatabaseHas('csv_import_errors', [
             'csv_import_id' => $import->id,
@@ -192,17 +192,17 @@ class ProductDisplayOrderCsvImportTest extends TestCase
         $this->assertNull($product->fresh()->display_order);
     }
 
-    public function test_rows_not_in_csv_are_not_changed_and_zero_is_valid(): void
+    public function test_rows_not_in_csv_are_not_changed_when_positive_order_is_imported(): void
     {
         $updated = ProductGroup::factory()->create(['name' => '更新対象', 'display_order' => 50]);
         $unchanged = ProductGroup::factory()->create(['name' => '対象外', 'display_order' => 60]);
-        $import = $this->makeImport([$this->groupRow($updated, '0')]);
+        $import = $this->makeImport([$this->groupRow($updated, '1')]);
         $manager = app(CsvImportManager::class);
 
         $manager->validate($import);
         $manager->execute($import);
 
-        $this->assertSame(0, $updated->fresh()->display_order);
+        $this->assertSame(1, $updated->fresh()->display_order);
         $this->assertSame(60, $unchanged->fresh()->display_order);
     }
 

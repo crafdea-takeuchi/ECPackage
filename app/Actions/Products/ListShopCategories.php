@@ -42,15 +42,11 @@ class ListShopCategories
                 }
             });
 
-        $visible = $options->map(function (array $option) use ($nodes, $productsByCategory): ?array {
+        $visible = $options->map(function (array $option) use ($nodes, $productsByCategory): array {
             $productIds = collect(Category::subtreeIds($option['id'], $nodes))
                 ->flatMap(fn (int $id): array => $productsByCategory[$id] ?? [])
                 ->unique()
                 ->values();
-
-            if ($productIds->isEmpty()) {
-                return null;
-            }
 
             return [
                 'id' => $option['id'],
@@ -61,7 +57,7 @@ class ListShopCategories
                 'product_count' => $productIds->count(),
                 'shop_url' => route('shop.index', ['category_id' => $option['id']], false),
             ];
-        })->filter()->values();
+        })->values();
 
         $children = $visible->groupBy(fn (array $category): int => $category['parent_id'] ?? 0);
         $build = function (int $parentId) use (&$build, $children): array {

@@ -55,8 +55,8 @@ class ProductDisplayOrderCsvImportDefinition implements CsvImportDefinition
         if ($id === null) {
             $this->error($errors, self::TARGET_ID, '対象IDは1以上の整数で入力してください。');
         }
-        if ($displayOrder !== '' && $this->nonNegativeInteger($displayOrder, 999999) === null) {
-            $this->error($errors, self::DISPLAY_ORDER, '表示順は空欄、または0〜999999の整数で入力してください。');
+        if ($displayOrder !== '' && $this->positiveInteger($displayOrder, 999999) === null) {
+            $this->error($errors, self::DISPLAY_ORDER, '表示順は空欄、または1〜999999の整数で入力してください。');
         }
         if ($lockVersion === null) {
             $this->error($errors, self::LOCK_VERSION, '更新番号は0以上の整数で入力してください。');
@@ -109,6 +109,9 @@ class ProductDisplayOrderCsvImportDefinition implements CsvImportDefinition
                 throw new CsvImportFormatException("表示順の再検証に失敗しました（対象種別: {$type}、対象ID: {$id}）: ".implode(' ', array_column($errors, 'message')));
             }
             $value = $this->value($row, self::DISPLAY_ORDER);
+            if ($value !== '' && $this->positiveInteger($value, 999999) === null) {
+                throw new CsvImportFormatException('表示順は空欄、または1〜999999の整数で入力してください。');
+            }
             $target->display_order = $value === '' ? null : (int) $value;
             $target->lock_version++;
             $target->save();
@@ -185,9 +188,9 @@ class ProductDisplayOrderCsvImportDefinition implements CsvImportDefinition
         return trim((string) ($row[$key] ?? ''));
     }
 
-    private function positiveInteger(string $value): ?int
+    private function positiveInteger(string $value, int $max = PHP_INT_MAX): ?int
     {
-        $validated = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $validated = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $max]]);
 
         return $validated === false ? null : $validated;
     }

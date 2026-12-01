@@ -26,11 +26,13 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * お客様向け画面にだけ測定IDを渡す。管理画面と、管理者がお客様側を確認しているアクセスは計測しない。
+     * お客様向け画面にだけ測定IDを渡す。計測するのは未ログインの訪問者とお客様だけで、
+     * 管理者や権限設定で追加したロールのアカウントがお客様側を確認しているアクセスは計測しない。
      */
     private function googleAnalyticsId(Request $request): ?string
     {
-        if ($request->is('admin', 'admin/*') || $request->user()?->canAccessAdmin()) {
+        $user = $request->user();
+        if ($request->is('admin', 'admin/*') || ($user !== null && $user->role !== 'customer')) {
             return null;
         }
 

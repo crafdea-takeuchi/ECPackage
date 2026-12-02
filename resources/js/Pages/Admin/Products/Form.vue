@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import ProductImageEditor from '../../../Components/ProductImageEditor.vue';
 import CategoryPicker from '../../../Components/CategoryPicker.vue';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 const props = defineProps({ product: Object, imagesUrl: String, selectedGroupId: [String, Number], returnGroup: Object, saveUrl: String, scheduleValues: Object, units: Array, categories: Array, groups: Array, componentProducts: Array, taxRates: Array });
+const page = usePage();
 const groupLocked = ref(Boolean(props.selectedGroupId || props.returnGroup));
 const confirmed = computed(() => props.product?.registration_status === 'confirmed');
 const initialValues = Object.fromEntries((props.product?.attribute_values ?? []).map(value => [value.product_attribute_definition_id, value.value]));
@@ -45,7 +46,7 @@ function save(status) {
 }
 </script>
 <template>
-  <AdminLayout>
+  <AdminLayout inline-flash>
     <Head :title="product ? '販売商品を編集' : '販売商品を登録'" />
     <Link href="/admin/products" class="nav-link text-sm">← 販売商品一覧へ</Link>
     <div class="mt-5 mb-7"><p class="text-xs font-bold tracking-widest text-emerald-700">販売商品の詳細</p><h1 class="mt-3 text-3xl font-bold">{{ product ? '販売商品を編集' : '販売商品を登録' }}</h1><p class="mt-3 text-sm text-slate-500">基本商品を選ぶと、味・品種・産地などの属性入力欄が表示されます。</p></div>
@@ -81,7 +82,15 @@ function save(status) {
           </div>
         </section>
       </section>
-      <aside class="space-y-5"><section class="rounded-xl border border-slate-200 bg-white p-6"><h2 class="font-semibold">登録・公開設定</h2><p class="mt-4 text-sm">現在の状態：<strong>{{ product ? (confirmed ? '本登録' : '仮登録') : '未保存' }}</strong></p><label for="visibility" class="mt-6 mb-2 block text-sm font-medium">公開状態（本登録時）</label><select id="visibility" v-model="form.publication_status" class="field"><option value="private">非公開</option><option value="public">公開</option></select><p class="mt-3 text-xs leading-6 text-slate-500">本登録しても自動で公開にはなりません。</p><label for="shortage-policy" class="mt-6 mb-2 block text-sm font-medium">在庫不足時の扱い</label><select id="shortage-policy" v-model="form.shortage_policy" class="field"><option value="reject">在庫数を超える注文は受け付けない</option><option value="backorder">不足分を取り寄せとして受け付ける</option></select><p class="mt-3 text-xs leading-6 text-slate-500">取り寄せ分は在庫をマイナスにせず、注文明細へ不足数を記録します。</p></section><section class="rounded-xl border border-emerald-100 bg-emerald-50 p-5 text-sm leading-7 text-emerald-900"><p class="font-semibold">登録前の確認</p><p>仮登録は販売商品名だけで保存できます。本登録では単位・標準販売単価・必須属性を確認してください。</p></section><button type="button" @click="save('confirmed')" :disabled="form.processing || !units.length" class="btn-primary w-full">{{ form.processing ? '保存中…' : confirmed ? '変更を保存' : '本登録する' }}</button><button v-if="!confirmed" type="submit" :disabled="form.processing || !units.length" class="w-full rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold disabled:opacity-50">仮登録する</button></aside>
+      <!-- 右側の設定と保存ボタンは商品情報の範囲でスクロールに追従し、画像フォームの横までは追従しない。 -->
+      <aside class="self-stretch"><div data-testid="product-sticky-panel" class="space-y-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto"><section class="rounded-xl border border-slate-200 bg-white p-6"><h2 class="font-semibold">登録・公開設定</h2><p class="mt-4 text-sm">現在の状態：<strong>{{ product ? (confirmed ? '本登録' : '仮登録') : '未保存' }}</strong></p><label for="visibility" class="mt-6 mb-2 block text-sm font-medium">公開状態（本登録時）</label><select id="visibility" v-model="form.publication_status" class="field"><option value="private">非公開</option><option value="public">公開</option></select><p class="mt-3 text-xs leading-6 text-slate-500">本登録しても自動で公開にはなりません。</p><label for="shortage-policy" class="mt-6 mb-2 block text-sm font-medium">在庫不足時の扱い</label><select id="shortage-policy" v-model="form.shortage_policy" class="field"><option value="reject">在庫数を超える注文は受け付けない</option><option value="backorder">不足分を取り寄せとして受け付ける</option></select><p class="mt-3 text-xs leading-6 text-slate-500">取り寄せ分は在庫をマイナスにせず、注文明細へ不足数を記録します。</p></section><section class="rounded-xl border border-emerald-100 bg-emerald-50 p-5 text-sm leading-7 text-emerald-900"><p class="font-semibold">登録前の確認</p><p>仮登録は販売商品名だけで保存できます。本登録では単位・標準販売単価・必須属性を確認してください。</p></section>
+        <div data-testid="product-save-actions" class="space-y-3">
+          <button type="button" @click="save('confirmed')" :disabled="form.processing || !units.length" class="btn-primary w-full">{{ form.processing ? '保存中…' : confirmed ? '変更を保存' : '本登録する' }}</button>
+          <button v-if="!confirmed" type="submit" :disabled="form.processing || !units.length" class="w-full rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold disabled:opacity-50">仮登録する</button>
+          <div v-if="page.props.flash.status" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{{ page.props.flash.status }}</div>
+          <p v-if="form.hasErrors" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">保存できませんでした。入力内容を確認してください。</p>
+        </div>
+      </div></aside>
     </form>
     <!-- 画像は操作した時点で保存するため、商品情報とは別のフォームにする。 -->
     <form data-testid="product-image-form" class="min-w-0 rounded-xl border border-slate-200 bg-white p-6 sm:p-8 [&>fieldset]:mt-0 [&>fieldset]:border-t-0 [&>fieldset]:pt-0" novalidate @submit.prevent>

@@ -83,6 +83,18 @@ test('category icon is edited in a form separate from the category details', asy
   assert.ok(!section('category-image-form').includes('変更を保存'));
 });
 
+test('category preview and save button follow the scroll and show the save result below the button', async () => {
+  const category = { id: 1, name: 'オーラルケア', parent_id: null, sort_order: 0, status: 'active', lock_version: 0, images: [] };
+  const html = await render(CategoryForm, { category, parents: [], imagesUrl: '/admin/categories/1/images', auth: { user: { id: 1, name: '管理者', role: 'admin', email_verified_at: '2026-11-18' }, adminScreens: ['categories'] }, flash: { status: '商品分類を保存しました。' } }, '/admin/categories/1/edit');
+  const start = html.indexOf('data-testid="category-sticky-panel"');
+  assert.ok(start >= 0);
+  const panel = html.slice(html.lastIndexOf('<div', start), html.indexOf('</aside>', start));
+  assert.match(panel, /class="[^"]*lg:sticky[^"]*"/);
+  for (const text of ['保存後の分類', '変更を保存']) assert.ok(panel.includes(text), text);
+  assert.ok(panel.indexOf('商品分類を保存しました。') > panel.indexOf('変更を保存'));
+  assert.equal(html.split('商品分類を保存しました。').length - 1, 1);
+});
+
 test('new category waits until it is created before accepting an icon', async () => {
   const html = await render(CategoryForm, { category: null, parents: [] }, '/admin/categories/create');
   assert.ok(html.includes('商品分類を作成したあと、編集画面から画像を登録できます。'));

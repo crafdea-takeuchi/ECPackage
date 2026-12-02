@@ -111,6 +111,19 @@ test('product images are edited in a form separate from the product details', as
   assert.ok(formSection(create, 'product-image-form').includes('画像は販売商品を保存したあとに登録できます。'));
 });
 
+test('product settings and save buttons follow the scroll and show the save result below the buttons', async () => {
+  const props = { scheduleValues: { publication_starts_at: '', publication_ends_at: '', sale_starts_at: '', sale_ends_at: '' }, groups: [group], units: [{ id: 1, code: 'piece', name: '個' }], taxRates: [], componentProducts: [], categories: [] };
+  const html = await render(ProductForm, { ...props, product: { ...product, description: '', categories: [], images: [] }, saveUrl: '/admin/products/2', imagesUrl: '/admin/products/2/images', flash: { status: '販売商品を保存しました。' } });
+  const start = html.indexOf('data-testid="product-sticky-panel"');
+  assert.ok(start >= 0);
+  const panel = html.slice(html.lastIndexOf('<div', start), html.indexOf('</aside>', start));
+  assert.match(panel, /class="[^"]*lg:sticky[^"]*"/);
+  for (const text of ['登録・公開設定', '在庫不足時の扱い', '変更を保存']) assert.ok(panel.includes(text), text);
+  assert.ok(panel.indexOf('販売商品を保存しました。') > panel.indexOf('変更を保存'));
+  assert.equal(html.split('販売商品を保存しました。').length - 1, 1);
+  assert.ok(start < html.indexOf('data-testid="product-image-form"'));
+});
+
 test('sale-before and sale-ended detail pages explain why purchase is disabled', async () => {
   const { default: ShopShow } = await server.ssrLoadModule('/resources/js/Pages/Shop/Show.vue');
   for (const reason of ['販売開始前です。12月1日 10:00から販売開始', '販売は終了しました。']) {

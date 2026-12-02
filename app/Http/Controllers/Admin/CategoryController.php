@@ -48,7 +48,7 @@ class CategoryController extends Controller
     {
         $this->saveCategory($request, $category);
 
-        return to_route('admin.categories.index')->with('status', '商品分類を保存しました。販売商品の関連は保持されています。');
+        return to_route('admin.categories.edit', $category)->with('status', '商品分類を保存しました。販売商品の関連は保持されています。');
     }
 
     private function saveCategory(CategoryRequest $request, ?Category $category = null): void

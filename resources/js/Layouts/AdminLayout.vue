@@ -4,6 +4,8 @@ import { Link, usePage } from '@inertiajs/vue3';
 import AdminSidebar from '../Components/AdminSidebar.vue';
 import AppLayout from './AppLayout.vue';
 
+// inlineFlash：保存結果をページ側（保存ボタンの下など）に表示する画面では、上部のメッセージを出さない。
+defineProps({ inlineFlash: Boolean });
 const page = usePage();
 const sidebarOpen = ref(false);
 const allGroups = [
@@ -82,7 +84,7 @@ function isActive(link) {
             </svg>
             管理メニュー
           </button>
-          <div v-if="page.props.flash.status" role="status" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{{ page.props.flash.status }}</div>
+          <div v-if="page.props.flash.status && !inlineFlash" role="status" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{{ page.props.flash.status }}</div>
           <div v-if="page.props.auth.user && !page.props.auth.user.email_verified_at" class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">メールアドレスの確認がまだ完了していません。<Link href="/email/verify" class="ml-2 underline">確認メールの案内を見る</Link></div>
 
           <nav aria-label="管理メニュー" class="mb-8 space-y-3 border-b border-slate-200 pb-6">

@@ -65,7 +65,7 @@ class CategoryManagementTest extends TestCase
         $newParent = Category::factory()->create(['name' => '根菜', 'parent_id' => $root->id]);
         $product = Product::factory()->create();
         $product->categories()->attach($child);
-        $this->actingAs(User::factory()->admin()->create())->put('/admin/categories/'.$potato->id, $this->input(['name' => 'じゃがいも', 'parent_id' => $newParent->id, 'lock_version' => 0]))->assertRedirect('/admin/categories')->assertSessionHasNoErrors();
+        $this->actingAs(User::factory()->admin()->create())->put('/admin/categories/'.$potato->id, $this->input(['name' => 'じゃがいも', 'parent_id' => $newParent->id, 'lock_version' => 0]))->assertRedirect('/admin/categories/'.$potato->id.'/edit')->assertSessionHasNoErrors()->assertSessionHas('status', '商品分類を保存しました。販売商品の関連は保持されています。');
         $this->assertDatabaseHas('category_product', ['category_id' => $child->id, 'product_id' => $product->id]);
         $this->assertDatabaseHas('categories', ['id' => $potato->id, 'parent_id' => $newParent->id, 'name' => 'じゃがいも', 'lock_version' => 1]);
         $this->get('/admin/categories')->assertInertia(fn (Assert $page) => $page->where('categories.3.path', '野菜 > 根菜 > じゃがいも > 男爵'));

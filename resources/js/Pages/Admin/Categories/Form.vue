@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import ProductImageEditor from '../../../Components/ProductImageEditor.vue';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 const props = defineProps({ category: Object, parents: Array, imagesUrl: String });
+const page = usePage();
 const images = ref((props.category?.images ?? []).map(image => ({ ...image, file: null })));
 const form = useForm({
   name: props.category?.name ?? '',
@@ -16,13 +17,17 @@ const selectedParent = computed(() => props.parents.find(parent => parent.id ===
 const preview = computed(() => [selectedParent.value?.path, form.name.trim() || '商品分類名'].filter(Boolean).join(' > '));
 function save() {
   form.transform(data => ({ ...data, ...(props.category ? { _method: 'put' } : {}) }));
-  const options = { preserveScroll: true };
+  const options = { preserveScroll: true, onSuccess: () => {
+    if (!props.category) return;
+    form.lock_version = props.category.lock_version;
+    form.defaults();
+  } };
   if (props.category) form.post('/admin/categories/' + props.category.id, options);
   else form.post('/admin/categories', options);
 }
 </script>
 <template>
-  <AdminLayout>
+  <AdminLayout inline-flash>
     <Head :title="category ? '商品分類を編集' : '商品分類を追加'" />
     <Link href="/admin/categories" class="nav-link text-sm">← 商品分類一覧へ</Link>
     <div class="mt-5 mb-7"><p class="text-xs font-bold tracking-widest text-emerald-700">商品分類の詳細</p><h1 class="mt-3 text-3xl font-bold">{{ category ? '商品分類を編集' : '商品分類を追加' }}</h1><p class="mt-3 text-sm text-slate-500">親分類を選ぶと、その下に分類されます。</p></div>
@@ -37,10 +42,17 @@ function save() {
           <div><label for="status" class="mb-2 block text-sm font-medium">状態</label><select id="status" v-model="form.status" class="field"><option value="active">有効</option><option value="inactive">無効</option></select></div>
         </div>
       </section>
-      <aside class="space-y-5">
+      <!-- 右側の設定と保存ボタンは商品分類の情報の範囲でスクロールに追従し、画像フォームの横までは追従しない。 -->
+      <aside class="self-stretch">
+        <div data-testid="category-sticky-panel" class="space-y-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto">
         <section class="rounded-xl border border-emerald-100 bg-emerald-50 p-6"><h2 class="text-sm font-semibold text-emerald-900">保存後の分類</h2><p class="mt-4 break-words text-lg font-semibold leading-8 text-emerald-900">{{ preview }}</p><p v-if="form.status === 'inactive' || (selectedParent && !selectedParent.effective_active)" class="mt-4 text-sm leading-6 text-amber-800">この階層は新しく商品に設定できなくなります。すでに設定されている商品との関連は残ります。</p></section>
         <p class="px-1 text-sm leading-7 text-slate-500">無効化は配下の分類にも影響します。再び有効にすると、個別に無効化していない配下の分類も利用できるようになります。</p>
-        <button type="submit" class="btn-primary w-full" :disabled="form.processing">{{ form.processing ? '保存中…' : category ? '変更を保存' : '商品分類を作成' }}</button>
+        <div data-testid="category-save-actions" class="space-y-3">
+          <button type="submit" class="btn-primary w-full" :disabled="form.processing">{{ form.processing ? '保存中…' : category ? '変更を保存' : '商品分類を作成' }}</button>
+          <div v-if="page.props.flash.status" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{{ page.props.flash.status }}</div>
+          <p v-if="form.hasErrors" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">保存できませんでした。入力内容を確認してください。</p>
+        </div>
+        </div>
       </aside>
     </form>
     <!-- 画像は操作した時点で保存するため、商品分類の情報とは別のフォームにする。 -->

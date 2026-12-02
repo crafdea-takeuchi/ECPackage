@@ -113,6 +113,95 @@ class BasicProductWorkspaceTest extends TestCase
         ])->assertSessionHasErrors(['display_order' => '表示順を指定する場合は1〜999999の整数で入力してください（空欄可）。']);
     }
 
+    public function test_grouped_product_form_updates_basic_product_order_for_all_members(): void
+    {
+        $this->admin();
+        $group = ProductGroup::factory()->create(['display_order' => 5]);
+        $definition = $this->definition($group);
+        $sibling = Product::factory()->create(['product_group_id' => $group->id, 'display_order' => 77]);
+        $data = $this->input($group, $definition, [
+            'display_order' => null,
+            'group_display_order' => 12,
+            'group_lock_version' => $group->fresh()->lock_version,
+        ]);
+
+        $this->post(route('admin.products.store'), $data)->assertSessionHasNoErrors();
+        $product = Product::latest('id')->firstOrFail();
+        $this->assertSame(12, $group->fresh()->display_order);
+        $this->assertSame(12, $sibling->fresh()->group->display_order);
+        $this->assertNull($product->display_order);
+        $this->assertSame(1, $group->fresh()->lock_version);
+
+        $this->put(route('admin.products.update', $product), [
+            ...$data,
+            'group_display_order' => '',
+            'group_lock_version' => 1,
+            'lock_version' => 0,
+        ])->assertSessionHasNoErrors();
+        $this->assertNull($group->fresh()->display_order);
+        $this->assertSame(2, $group->fresh()->lock_version);
+    }
+
+    public function test_group_order_rejects_stale_edits_and_direct_child_order_changes(): void
+    {
+        $this->admin();
+        $group = ProductGroup::factory()->create(['display_order' => 5]);
+        $definition = $this->definition($group);
+        $product = Product::factory()->create(['product_group_id' => $group->id, 'display_order' => 77]);
+        $data = $this->input($group, $definition, [
+            'name' => 'Updated product',
+            'display_order' => null,
+            'group_display_order' => 9,
+            'group_lock_version' => $group->fresh()->lock_version,
+            'lock_version' => $product->fresh()->lock_version,
+        ]);
+
+        $this->put(route('admin.products.update', $product), [...$data, 'display_order' => 4])
+            ->assertSessionHasErrors('display_order');
+        $this->assertSame(5, $group->fresh()->display_order);
+
+        $group->increment('lock_version');
+        $this->put(route('admin.products.update', $product), $data)
+            ->assertSessionHasErrors('group_display_order');
+        $this->assertSame(5, $group->fresh()->display_order);
+        $this->assertSame(77, $product->fresh()->display_order);
+        $this->assertNotSame('Updated product', $product->name);
+
+        $this->put(route('admin.products.update', $product), [
+            ...$data,
+            'group_lock_version' => $group->fresh()->lock_version,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(9, $group->fresh()->display_order);
+        $this->assertSame(77, $product->fresh()->display_order);
+    }
+
+    public function test_product_management_orders_by_effective_display_order_before_pagination(): void
+    {
+        $this->admin();
+        $earlyGroup = ProductGroup::factory()->create(['name' => 'Group A', 'display_order' => 2]);
+        $laterGroup = ProductGroup::factory()->create(['name' => 'Group B', 'display_order' => 5]);
+        $early = Product::factory()->create(['name' => 'Early group product', 'product_group_id' => $earlyGroup->id, 'display_order' => 99]);
+        $standalone = Product::factory()->create(['name' => 'Standalone product', 'display_order' => 3]);
+        $laterA = Product::factory()->create(['name' => 'Later A', 'product_group_id' => $laterGroup->id, 'display_order' => 1]);
+        $laterB = Product::factory()->create(['name' => 'Later B', 'product_group_id' => $laterGroup->id]);
+        Product::factory()->count(17)->create(['display_order' => null]);
+        Product::factory()->create(['name' => 'Last product', 'display_order' => null]);
+
+        $this->get(route('admin.products.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('products.total', 22)
+            ->where('products.data.0.id', $early->id)
+            ->where('products.data.1.id', $standalone->id)
+            ->where('products.data.2.id', $laterA->id)
+            ->where('products.data.3.id', $laterB->id)
+            ->has('products.data', 20));
+        $this->get(route('admin.products.index', ['page' => 2]))->assertInertia(fn (Assert $page) => $page
+            ->where('products.current_page', 2)->has('products.data', 2));
+        $this->get(route('admin.products.index', ['ungrouped' => 1]))->assertInertia(fn (Assert $page) => $page
+            ->where('products.data.0.id', $standalone->id));
+        $this->assertSame(1, $laterA->fresh()->display_order);
+        $this->assertSame(5, $laterA->fresh()->group->display_order);
+    }
+
     public function test_group_summary_uses_all_members_and_includes_empty_groups(): void
     {
         $this->admin();

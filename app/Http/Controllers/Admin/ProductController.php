@@ -72,7 +72,7 @@ class ProductController extends Controller
         }
         $term = $filters['q'] ?? '';
         if ($term !== '' && $term !== null) {
-            $query->where(fn ($query) => $query->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%'));
+            $query->where(fn ($query) => $query->where('products.name', 'like', '%'.$term.'%')->orWhere('products.sku', 'like', '%'.$term.'%'));
         }
         foreach (['registration_status', 'publication_status', 'kind'] as $key) {
             if ($filters[$key] ?? null) {
@@ -80,8 +80,14 @@ class ProductController extends Controller
             }
         }
 
+        $displayOrder = 'CASE WHEN products.product_group_id IS NULL THEN products.display_order ELSE order_groups.display_order END';
+        $sortName = 'CASE WHEN products.product_group_id IS NULL THEN products.name ELSE order_groups.name END';
+        $query->leftJoin('product_groups as order_groups', 'order_groups.id', '=', 'products.product_group_id');
+
         return Inertia::render('Admin/Products/Index', [
-            'products' => $query->latest('products.id')->paginate(20)->withQueryString()
+            'products' => $query->orderByRaw($displayOrder.' IS NULL')->orderByRaw($displayOrder)
+                ->orderByRaw($sortName)->orderBy('products.name')->orderBy('products.id')
+                ->paginate(20)->withQueryString()
                 ->through(function ($product) {
                     if ($product->group) {
                         $product->group->setAttribute('show_url', route('admin.product-groups.show', $product->group, false));
@@ -123,8 +129,10 @@ class ProductController extends Controller
     public function store(ProductRequest $request): RedirectResponse
     {
         $product = DB::transaction(function () use ($request): Product {
-            app(ValidateProductVariant::class)->lockGroup($request->integer('product_group_id') ?: null);
-            $product = new Product($request->safe()->except(['lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'from_product_group_id', ...array_keys(ProductSchedule::FIELDS)]));
+            $groupId = $request->integer('product_group_id') ?: null;
+            app(ValidateProductVariant::class)->lockGroup($groupId);
+            $this->saveGroupDisplayOrder($request, $groupId);
+            $product = new Product($request->safe()->except(['lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'from_product_group_id', 'group_display_order', 'group_lock_version', ...($groupId ? ['display_order'] : []), ...array_keys(ProductSchedule::FIELDS)]));
             $product->fill(ProductSchedule::storageValues($request->validated()));
             $product->sku = $product->sku ?: 'P-'.Str::ulid();
             $product->created_by = $request->user()->id;
@@ -169,10 +177,12 @@ class ProductController extends Controller
                     throw ValidationException::withMessages(['unit_id' => '本登録後の単位は変更できません。']);
                 }
             }
-            app(ValidateProductVariant::class)->lockGroup($request->integer('product_group_id') ?: null, $current->product_group_id);
+            $groupId = $request->integer('product_group_id') ?: null;
+            app(ValidateProductVariant::class)->lockGroup($groupId, $current->product_group_id);
+            $this->saveGroupDisplayOrder($request, $groupId);
             $sku = $current->sku;
             $previousGroupId = $current->product_group_id;
-            $current->fill($request->safe()->except(['lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'from_product_group_id', ...array_keys(ProductSchedule::FIELDS)]));
+            $current->fill($request->safe()->except(['lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'from_product_group_id', 'group_display_order', 'group_lock_version', ...($groupId ? ['display_order'] : []), ...array_keys(ProductSchedule::FIELDS)]));
             $current->fill(ProductSchedule::storageValues($request->validated()));
             $current->sku = $current->sku ?: $sku;
             if ($current->registration_status === 'confirmed' && ! $current->confirmed_at) {
@@ -192,6 +202,25 @@ class ProductController extends Controller
         }
 
         return to_route('admin.products.edit', $product)->with('status', '販売商品を保存しました。');
+    }
+
+    private function saveGroupDisplayOrder(ProductRequest $request, ?int $groupId): void
+    {
+        if (! $groupId || ! $request->exists('group_display_order')) {
+            return;
+        }
+
+        $group = ProductGroup::whereKey($groupId)->lockForUpdate()->firstOrFail();
+        if ($group->lock_version !== (int) $request->validated('group_lock_version')) {
+            throw ValidationException::withMessages(['group_display_order' => '基本商品が別の画面で更新されています。再読み込みして確認してください。']);
+        }
+
+        $order = $request->validated('group_display_order');
+        if ($group->display_order !== ($order === null ? null : (int) $order)) {
+            $group->display_order = $order;
+            $group->lock_version++;
+            $group->save();
+        }
     }
 
     private function returnGroup(int $id): array

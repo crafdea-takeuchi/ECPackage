@@ -84,8 +84,8 @@ test('product editing displays all local schedule inputs and current sale status
   for (const name of ['publication_starts_at', 'publication_ends_at', 'sale_starts_at', 'sale_ends_at']) assert.match(html, new RegExp('id="' + name + '"[^>]*type="datetime-local"'));
   assert.ok(html.includes('value="2026-12-01T09:00:00"'));
   assert.ok(html.includes('Asia/Tokyo'));
-  assert.match(html, /id="display-order"[^>]*value="7"/);
-  assert.ok(html.includes('基本商品の表示順が優先されます。'));
+  assert.match(html, /id="group-display-order"[^>]*value="5"/);
+  assert.match(html, /id="display-order"[^>]*\sdisabled(?:\s|>)/);
 });
 
 test('sale-before and sale-ended detail pages explain why purchase is disabled', async () => {
@@ -111,4 +111,11 @@ test('cart explains unavailable product and hides checkout navigation', async ()
   const html = await render(Cart, { items: [{ product, quantity: '1', amount: '3000', purchase_error: '販売は終了しました。' }], cartErrors: ['鉄フライパン20cm：販売は終了しました。'], subtotal: '3000', taxes: [], taxAmount: '0', total: '3000' });
   assert.ok(html.includes('鉄フライパン20cm：販売は終了しました。'));
   assert.ok(!html.includes('href="/checkout"'));
+});
+
+test('standalone product form keeps its own display order input', async () => {
+  const html = await render(ProductForm, { product: { ...product, product_group_id: null, display_order: 7, categories: [] }, saveUrl: '/admin/products/2', groups: [group], units: [{ id: 1, code: 'piece', name: 'piece' }], taxRates: [], componentProducts: [], categories: [] });
+  assert.match(html, /id="display-order"[^>]*value="7"/);
+  assert.ok(!html.includes('id="group-display-order"'));
+  assert.doesNotMatch(html, /id="display-order"[^>]*\sdisabled(?:\s|>)/);
 });

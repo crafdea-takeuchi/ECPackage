@@ -88,6 +88,29 @@ test('product editing displays all local schedule inputs and current sale status
   assert.ok(html.includes('基本商品の表示順が優先されます。'));
 });
 
+function formSection(html, testId) {
+  const start = html.indexOf(`data-testid="${testId}"`);
+  assert.ok(start >= 0, testId);
+  return html.slice(start, html.indexOf('</form>', start));
+}
+
+test('product images are edited in a form separate from the product details', async () => {
+  const props = { scheduleValues: { publication_starts_at: '', publication_ends_at: '', sale_starts_at: '', sale_ends_at: '' }, groups: [group], units: [{ id: 1, code: 'piece', name: '個' }], taxRates: [], componentProducts: [], categories: [] };
+  const edit = await render(ProductForm, { ...props, product: { ...product, description: '', categories: [], images: [] }, saveUrl: '/admin/products/2', imagesUrl: '/admin/products/2/images' });
+  const details = formSection(edit, 'product-form');
+  const images = formSection(edit, 'product-image-form');
+  assert.ok(details.includes('販売商品名'));
+  assert.ok(details.includes('仮登録する') || details.includes('変更を保存') || details.includes('本登録する'));
+  assert.ok(!details.includes('画像を選択'));
+  assert.ok(images.includes('商品画像'));
+  assert.ok(images.includes('画像を選択'));
+  assert.ok(!images.includes('販売商品名'));
+
+  const create = await render(ProductForm, { ...props, product: null, saveUrl: '/admin/products' });
+  assert.ok(!formSection(create, 'product-form').includes('画像は販売商品を保存したあとに登録できます。'));
+  assert.ok(formSection(create, 'product-image-form').includes('画像は販売商品を保存したあとに登録できます。'));
+});
+
 test('sale-before and sale-ended detail pages explain why purchase is disabled', async () => {
   const { default: ShopShow } = await server.ssrLoadModule('/resources/js/Pages/Shop/Show.vue');
   for (const reason of ['販売開始前です。12月1日 10:00から販売開始', '販売は終了しました。']) {

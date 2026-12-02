@@ -68,6 +68,21 @@ test('admin category form supports one optional icon', async () => {
   assert.ok(!html.includes(' multiple'));
 });
 
+test('category icon is edited in a form separate from the category details', async () => {
+  const category = { id: 1, name: 'オーラルケア', parent_id: null, sort_order: 0, status: 'active', lock_version: 0, images: [] };
+  const html = await render(CategoryForm, { category, parents: [], imagesUrl: '/admin/categories/1/images' }, '/admin/categories/1/edit');
+  const section = testId => {
+    const start = html.indexOf(`data-testid="${testId}"`);
+    assert.ok(start >= 0, testId);
+    return html.slice(start, html.indexOf('</form>', start));
+  };
+  assert.ok(section('category-form').includes('商品分類名'));
+  assert.ok(section('category-form').includes('変更を保存'));
+  assert.ok(!section('category-form').includes('商品分類のアイコン'));
+  assert.ok(section('category-image-form').includes('商品分類のアイコン'));
+  assert.ok(!section('category-image-form').includes('変更を保存'));
+});
+
 test('new category waits until it is created before accepting an icon', async () => {
   const html = await render(CategoryForm, { category: null, parents: [] }, '/admin/categories/create');
   assert.ok(html.includes('商品分類を作成したあと、編集画面から画像を登録できます。'));

@@ -50,7 +50,8 @@ function save(status) {
     <Link href="/admin/products" class="nav-link text-sm">← 販売商品一覧へ</Link>
     <div class="mt-5 mb-7"><p class="text-xs font-bold tracking-widest text-emerald-700">販売商品の詳細</p><h1 class="mt-3 text-3xl font-bold">{{ product ? '販売商品を編集' : '販売商品を登録' }}</h1><p class="mt-3 text-sm text-slate-500">基本商品を選ぶと、味・品種・産地などの属性入力欄が表示されます。</p></div>
     <Link v-if="returnGroup" :href="returnGroup.url" class="nav-link mb-5 inline-block">← {{ returnGroup.name }}の販売商品一覧へ戻る</Link>
-    <form @submit.prevent="save(confirmed ? 'confirmed' : 'provisional')" class="grid items-start gap-6 lg:grid-cols-[2fr_1fr]" novalidate>
+    <div class="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
+    <form data-testid="product-form" class="contents" novalidate @submit.prevent="save(confirmed ? 'confirmed' : 'provisional')">
       <section class="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
         <h2 class="mb-6 font-semibold">基本情報</h2>
         <div v-if="form.hasErrors" role="alert" class="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-700"><p class="font-semibold">入力内容を確認してください。</p><ul class="mt-2 list-inside list-disc"><li v-for="(error, key) in form.errors" :key="key">{{ error }}</li></ul></div>
@@ -79,13 +80,17 @@ function save(status) {
             </div>
           </div>
         </section>
-        <ProductImageEditor v-if="product" v-model="images" :images-url="imagesUrl" />
-        <fieldset v-else class="mt-8 min-w-0 border-t border-slate-200 pt-6">
-          <legend class="px-1 text-lg font-semibold">商品画像</legend>
-          <p class="rounded-lg bg-slate-50 p-5 text-sm leading-6 text-slate-500">画像は販売商品を保存したあとに登録できます。仮登録で一度保存すると、編集画面から画像を追加できます。</p>
-        </fieldset>
       </section>
       <aside class="space-y-5"><section class="rounded-xl border border-slate-200 bg-white p-6"><h2 class="font-semibold">登録・公開設定</h2><p class="mt-4 text-sm">現在の状態：<strong>{{ product ? (confirmed ? '本登録' : '仮登録') : '未保存' }}</strong></p><label for="visibility" class="mt-6 mb-2 block text-sm font-medium">公開状態（本登録時）</label><select id="visibility" v-model="form.publication_status" class="field"><option value="private">非公開</option><option value="public">公開</option></select><p class="mt-3 text-xs leading-6 text-slate-500">本登録しても自動で公開にはなりません。</p><label for="shortage-policy" class="mt-6 mb-2 block text-sm font-medium">在庫不足時の扱い</label><select id="shortage-policy" v-model="form.shortage_policy" class="field"><option value="reject">在庫数を超える注文は受け付けない</option><option value="backorder">不足分を取り寄せとして受け付ける</option></select><p class="mt-3 text-xs leading-6 text-slate-500">取り寄せ分は在庫をマイナスにせず、注文明細へ不足数を記録します。</p></section><section class="rounded-xl border border-emerald-100 bg-emerald-50 p-5 text-sm leading-7 text-emerald-900"><p class="font-semibold">登録前の確認</p><p>仮登録は販売商品名だけで保存できます。本登録では単位・標準販売単価・必須属性を確認してください。</p></section><button type="button" @click="save('confirmed')" :disabled="form.processing || !units.length" class="btn-primary w-full">{{ form.processing ? '保存中…' : confirmed ? '変更を保存' : '本登録する' }}</button><button v-if="!confirmed" type="submit" :disabled="form.processing || !units.length" class="w-full rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold disabled:opacity-50">仮登録する</button></aside>
     </form>
+    <!-- 画像は操作した時点で保存するため、商品情報とは別のフォームにする。 -->
+    <form data-testid="product-image-form" class="min-w-0 rounded-xl border border-slate-200 bg-white p-6 sm:p-8 [&>fieldset]:mt-0 [&>fieldset]:border-t-0 [&>fieldset]:pt-0" novalidate @submit.prevent>
+      <ProductImageEditor v-if="product" v-model="images" :images-url="imagesUrl" />
+      <fieldset v-else class="min-w-0">
+        <legend class="px-1 text-lg font-semibold">商品画像</legend>
+        <p class="rounded-lg bg-slate-50 p-5 text-sm leading-6 text-slate-500">画像は販売商品を保存したあとに登録できます。仮登録で一度保存すると、編集画面から画像を追加できます。</p>
+      </fieldset>
+    </form>
+    </div>
   </AdminLayout>
 </template>

@@ -123,7 +123,7 @@ class UserController extends Controller
             $lockedUser->delete();
         }, 3);
 
-        return to_route('admin.dashboard')->with('status', 'アカウントを削除しました。');
+        return back(fallback: route('admin.dashboard'))->with('status', 'アカウントを削除しました。');
     }
 
     /**

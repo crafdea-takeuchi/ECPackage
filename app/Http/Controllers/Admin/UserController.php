@@ -7,25 +7,58 @@ use App\Http\Requests\AccountRequest;
 use App\Models\AdminRole;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class UserController extends Controller
 {
+    /**
+     * アカウント一覧。キーワード・ロール・メール確認状態で絞り込める。
+     * お客様は件数が多くなるため、ロールを指定しない初期表示では管理者と追加したロールのアカウントだけを出す。
+     */
     public function index(Request $request): Response
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:150'],
+            'role' => ['nullable', Rule::in(['all', 'customer', 'admin', 'staff'])],
+            'admin_role_id' => ['nullable', 'integer', Rule::exists('admin_roles', 'id')],
+            'verified' => ['nullable', Rule::in(['verified', 'unverified'])],
+        ]);
+        $term = trim((string) ($filters['q'] ?? ''));
+        $role = $filters['role'] ?? null;
+        $adminRoleId = isset($filters['admin_role_id']) ? (int) $filters['admin_role_id'] : null;
+        $verified = $filters['verified'] ?? null;
+
         return Inertia::render('Admin/Dashboard', [
-            'users' => User::query()->with('adminRole:id,name')->latest('id')->paginate(15)->through(fn (User $user): array => [
-                ...$user->only('id', 'name', 'name_kana', 'email', 'role', 'email_verified_at', 'admin_password_reset_sent_at'),
-                'role_label' => $user->roleLabel(),
-                'is_current_user' => $user->is($request->user()),
-                'password_reset_url' => route('admin.users.password-reset', $user, false),
-            ]),
+            'filters' => ['q' => $term, 'role' => $role, 'admin_role_id' => $adminRoleId, 'verified' => $verified],
+            'adminRoles' => AdminRole::query()->orderBy('name')->get(['id', 'name']),
+            'users' => User::query()
+                ->with('adminRole:id,name')
+                ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                    ->where('name', 'like', '%'.$term.'%')
+                    ->orWhere('name_kana', 'like', '%'.$term.'%')
+                    ->orWhere('email', 'like', '%'.$term.'%')))
+                ->when($adminRoleId !== null, fn (Builder $query) => $query->where('role', 'staff')->where('admin_role_id', $adminRoleId))
+                ->when($adminRoleId === null && in_array($role, ['customer', 'admin', 'staff'], true), fn (Builder $query) => $query->where('role', $role))
+                ->when($adminRoleId === null && $role === null, fn (Builder $query) => $query->where('role', '!=', 'customer'))
+                ->when($verified === 'verified', fn (Builder $query) => $query->whereNotNull('email_verified_at'))
+                ->when($verified === 'unverified', fn (Builder $query) => $query->whereNull('email_verified_at'))
+                ->latest('id')
+                ->paginate(15)
+                ->withQueryString()
+                ->through(fn (User $user): array => [
+                    ...$user->only('id', 'name', 'name_kana', 'email', 'role', 'email_verified_at', 'admin_password_reset_sent_at'),
+                    'role_label' => $user->roleLabel(),
+                    'is_current_user' => $user->is($request->user()),
+                    'password_reset_url' => route('admin.users.password-reset', $user, false),
+                ]),
             'counts' => [
                 'all' => User::count(),
                 'customers' => User::where('role', 'customer')->count(),

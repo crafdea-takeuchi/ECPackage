@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdminRole;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -104,6 +105,70 @@ class AuthenticationTest extends TestCase
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Home')->where('auth.user.role', 'admin')->missing('auth.user.password'));
     }
 
+    /**
+     * @param  array<string, string>  $query
+     * @return list<int>
+     */
+    private function listedAccountIds(array $query = []): array
+    {
+        $ids = [];
+        $this->get('/admin?'.http_build_query($query))->assertOk()->assertInertia(function (Assert $page) use (&$ids): void {
+            $ids = collect($page->toArray()['props']['users']['data'])->pluck('id')->sort()->values()->all();
+        });
+
+        return $ids;
+    }
+
+    public function test_account_list_hides_customers_unless_requested(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $staff = User::factory()->staff()->create();
+        $customer = User::factory()->create();
+
+        $this->actingAs($admin)->get('/admin')->assertInertia(fn (Assert $page) => $page
+            ->where('filters.role', null)
+            ->where('users.total', 2)
+            ->where('counts.all', 3)
+            ->where('counts.customers', 1));
+        $this->assertSame([$admin->id, $staff->id], $this->listedAccountIds());
+        $this->assertSame([$admin->id, $staff->id, $customer->id], $this->listedAccountIds(['role' => 'all']));
+    }
+
+    public function test_account_list_can_be_filtered_by_keyword_role_and_verification(): void
+    {
+        $shipping = AdminRole::factory()->create(['name' => '出荷担当']);
+        $warehouse = AdminRole::factory()->create(['name' => '倉庫担当']);
+        $admin = User::factory()->admin()->create(['name' => '管理 太郎', 'email' => 'boss@example.test']);
+        $shipper = User::factory()->staff($shipping)->create(['name' => '出荷 花子', 'name_kana' => 'シュッカ ハナコ']);
+        $keeper = User::factory()->staff($warehouse)->unverified()->create(['name' => '倉庫 次郎']);
+        $customer = User::factory()->create(['name' => '山田 花子', 'email' => 'yamada@example.test']);
+
+        $this->actingAs($admin);
+        $this->assertSame([$shipper->id], $this->listedAccountIds(['q' => 'ハナコ']));
+        $this->assertSame([$shipper->id, $customer->id], $this->listedAccountIds(['q' => '花子', 'role' => 'all']));
+        $this->assertSame([], $this->listedAccountIds(['q' => 'yamada@']));
+        $this->assertSame([$customer->id], $this->listedAccountIds(['q' => 'yamada@', 'role' => 'customer']));
+        $this->assertSame([$customer->id], $this->listedAccountIds(['role' => 'customer']));
+        $this->assertSame([$admin->id], $this->listedAccountIds(['role' => 'admin']));
+        $this->assertSame([$shipper->id, $keeper->id], $this->listedAccountIds(['role' => 'staff']));
+        $this->assertSame([$keeper->id], $this->listedAccountIds(['admin_role_id' => (string) $warehouse->id]));
+        $this->assertSame([$keeper->id], $this->listedAccountIds(['verified' => 'unverified']));
+        $this->assertSame([$admin->id, $shipper->id, $customer->id], $this->listedAccountIds(['role' => 'all', 'verified' => 'verified']));
+
+        $this->get('/admin?q=%E8%8A%B1%E5%AD%90&role=all')->assertInertia(fn (Assert $page) => $page
+            ->where('filters', ['q' => '花子', 'role' => 'all', 'admin_role_id' => null, 'verified' => null])
+            ->has('adminRoles', 2));
+    }
+
+    public function test_account_list_rejects_unknown_filters(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->get('/admin?role=owner')->assertSessionHasErrors('role');
+        $this->get('/admin?admin_role_id=999')->assertSessionHasErrors('admin_role_id');
+        $this->get('/admin?verified=maybe')->assertSessionHasErrors('verified');
+    }
+
     public function test_guests_and_customers_cannot_access_admin_routes(): void
     {
         $this->get('/admin')->assertRedirect('/admin/login');
@@ -185,7 +250,7 @@ class AuthenticationTest extends TestCase
         Notification::assertNotSentTo($admin, ResetPassword::class);
         $this->assertNotNull($target->fresh()->admin_password_reset_sent_at);
 
-        $this->get('/admin')->assertInertia(fn (Assert $page) => $page
+        $this->get('/admin?role=customer')->assertInertia(fn (Assert $page) => $page
             ->where('users.data.0.id', $target->id)
             ->where('users.data.0.admin_password_reset_sent_at', fn (mixed $value): bool => is_string($value) && $value !== ''));
     }

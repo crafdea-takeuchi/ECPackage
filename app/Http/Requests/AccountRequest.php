@@ -47,7 +47,7 @@ class AccountRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'name_kana' => ['required', 'string', 'max:100', 'regex:/\A[ァ-ヶー・ 　]+\z/u'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->withoutTrashed()],
             'password' => ['required', 'string', 'max:72', 'confirmed', Password::min(12)->letters()->numbers()],
             'role' => $this->routeIs('admin.*') ? ['required', 'string', Rule::in($this->assignableRoles())] : ['prohibited'],
             'admin_role_id' => $this->routeIs('admin.*') ? ['nullable', 'required_if:role,staff', 'prohibited_unless:role,staff', 'integer', Rule::exists('admin_roles', 'id')] : ['prohibited'],

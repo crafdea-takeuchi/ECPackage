@@ -115,6 +115,8 @@ class AccountWithdrawalTest extends TestCase
             'email' => $user->email,
             'password' => 'Example-pass123',
             'password_confirmation' => 'Example-pass123',
-        ])->assertSessionHasErrors('email');
+        ])->assertSessionHasNoErrors();
+        $this->assertNotSame($user->id, User::where('email', $user->email)->sole()->id);
+        $this->assertSame($user->id, $order->fresh()->customer->id);
     }
 }

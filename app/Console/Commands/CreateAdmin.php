@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class CreateAdmin extends Command
@@ -23,7 +24,7 @@ class CreateAdmin extends Command
         $data = ['name' => $this->ask('管理者のお名前'), 'email' => mb_strtolower(trim((string) $this->ask('メールアドレス'))),
             'password' => $this->secret('パスワード（英字と数字を含む12文字以上）'),
             'password_confirmation' => $this->secret('パスワード（確認）')];
-        $validator = Validator::make($data, ['name' => ['required', 'string', 'max:100'], 'email' => ['required', 'email', 'max:255', 'unique:users'],
+        $validator = Validator::make($data, ['name' => ['required', 'string', 'max:100'], 'email' => ['required', 'email', 'max:255', Rule::unique('users')->withoutTrashed()],
             'password' => ['required', 'string', 'max:72', 'confirmed', Password::min(12)->letters()->numbers()]]);
         if ($validator->fails()) {
             foreach ($validator->errors()->all() as $message) {

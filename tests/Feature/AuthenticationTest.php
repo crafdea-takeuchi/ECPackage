@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -286,6 +287,21 @@ class AuthenticationTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $target->id]);
     }
 
+    public function test_deleting_account_returns_to_filtered_account_list(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create(['name' => '山田 花子']);
+        $listUrl = '/admin?q=%E5%B1%B1%E7%94%B0&role=customer';
+
+        $this->actingAs($admin)
+            ->from($listUrl)
+            ->delete('/admin/users/'.$target->id)
+            ->assertRedirect($listUrl)
+            ->assertSessionHas('status', 'アカウントを削除しました。');
+
+        $this->assertSoftDeleted('users', ['id' => $target->id]);
+    }
+
     public function test_admin_can_soft_delete_account_and_disable_authentication(): void
     {
         $admin = User::factory()->admin()->create();
@@ -312,9 +328,49 @@ class AuthenticationTest extends TestCase
         $this->post('/logout')->assertRedirect('/');
         $this->post('/login', ['email' => $target->email, 'password' => 'password'])
             ->assertSessionHasErrors('email');
-        $this->post('/register', [...$this->account(), 'email' => $target->email])
-            ->assertSessionHasErrors('email');
         $this->assertGuest();
+    }
+
+    public function test_email_of_deleted_account_can_be_used_for_new_accounts(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $deleted = User::factory()->create(['email' => 'reuse@example.test']);
+        $deleted->delete();
+
+        $this->actingAs($admin)
+            ->post(route('admin.users.store'), [...$this->account(), 'email' => 'reuse@example.test', 'role' => 'customer'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('admin.dashboard'));
+
+        $recreated = User::where('email', 'reuse@example.test')->sole();
+        $this->assertNotSame($deleted->id, $recreated->id);
+        $this->assertSoftDeleted('users', ['id' => $deleted->id, 'email' => 'reuse@example.test']);
+
+        $this->post(route('admin.users.store'), [...$this->account(), 'email' => 'reuse@example.test', 'role' => 'customer'])
+            ->assertSessionHasErrors('email');
+
+        $recreated->delete();
+        $this->post('/logout');
+        $this->post('/register', [...$this->account(), 'email' => 'reuse@example.test'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(3, User::withTrashed()->where('email', 'reuse@example.test')->count());
+        $this->assertSame(1, User::where('email', 'reuse@example.test')->count());
+    }
+
+    public function test_database_rejects_duplicate_email_among_active_accounts_only(): void
+    {
+        $first = User::factory()->create(['email' => 'unique@example.test']);
+
+        try {
+            User::factory()->create(['email' => 'unique@example.test']);
+            $this->fail('削除されていないアカウント同士でメールアドレスが重複しました。');
+        } catch (UniqueConstraintViolationException) {
+            $this->assertSame(1, User::where('email', 'unique@example.test')->count());
+        }
+
+        $first->delete();
+        User::factory()->create(['email' => 'unique@example.test']);
+        $this->assertSame(2, User::withTrashed()->where('email', 'unique@example.test')->count());
     }
 
     public function test_admin_cannot_delete_their_own_account(): void

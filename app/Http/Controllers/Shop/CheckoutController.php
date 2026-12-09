@@ -9,12 +9,19 @@ use App\Actions\Orders\CalculateTaxes;
 use App\Actions\Orders\PlaceCustomerOrder;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CheckoutRequest;
+use App\Mail\OrderConfirmation;
 use App\Models\Order;
 use App\Models\OrderSetting;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
+
+use function Illuminate\Support\defer;
 
 class CheckoutController extends Controller
 {
@@ -60,7 +67,35 @@ class CheckoutController extends Controller
     {
         $order = $placeCustomerOrder->handle($request->user(), $request->session()->get('cart', []), $request->validated('notes'), $request->shippingAddress(), $request->validated('payment_method'));
         $request->session()->forget('cart');
+        $this->sendOrderConfirmation($request->user(), $order);
 
         return to_route('orders.show', $order)->with('status', 'ご注文を受け付けました。');
+    }
+
+    /**
+     * 注文確認メールを完了画面を返した後に送る。送信がエラーになったときは config('mail.retry') の回数まで再送する。
+     * 注文はすでに確定しているため、再送しても送れなかった場合はエラーを記録するだけにする。
+     */
+    private function sendOrderConfirmation(User $customer, Order $order): void
+    {
+        defer(function () use ($customer, $order): void {
+            try {
+                retry(
+                    max(0, (int) config('mail.retry.times')) + 1,
+                    function (int $attempt) use ($customer, $order): void {
+                        try {
+                            Mail::to($customer)->send(new OrderConfirmation($order));
+                        } catch (Throwable $exception) {
+                            Log::warning('注文確認メールの送信に失敗しました。', ['order_number' => $order->order_number, 'attempt' => $attempt, 'error' => $exception->getMessage()]);
+
+                            throw $exception;
+                        }
+                    },
+                    max(0, (int) config('mail.retry.sleep_milliseconds')),
+                );
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
     }
 }

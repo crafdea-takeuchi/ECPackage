@@ -44,6 +44,24 @@ test('home shows only root category cards at the bottom', async () => {
   assert.ok(html.indexOf('CATEGORY') > html.indexOf('INFORMATION'));
 });
 
+test('home hero shows the brand image with navy buttons instead of the dark green panel', async () => {
+  const html = await render(Home, { categories: [] });
+  const start = html.indexOf('data-testid="home-hero"');
+  const hero = html.slice(html.lastIndexOf('<section', start), html.indexOf('</section>', start));
+  assert.match(hero, /^<section[^>]*class="relative"/);
+  assert.match(hero, /<img src="[^"]*home-hero\.webp"/);
+  assert.ok(!hero.includes('bg-emerald-950'));
+  assert.ok(!hero.includes('へようこそ'));
+  assert.match(hero, /data-testid="home-hero-actions" class="[^"]*md:absolute[^"]*"/);
+  assert.ok(hero.indexOf('home-hero-actions') > hero.indexOf('home-hero.webp'));
+  const signedIn = await render(Home, { categories: [], auth: { user: { id: 1, name: '購入 太郎', role: 'customer', email_verified_at: '2026-11-18' } } });
+  assert.ok(!signedIn.includes('おかえりなさい'));
+  assert.ok(signedIn.includes('ログイン中'));
+  assert.match(hero, /class="[^"]*bg-\[#0f1867\][^"]*text-white[^"]*" href="\/shop"/);
+  assert.match(hero, /class="[^"]*bg-\[#0f1867\][^"]*text-white[^"]*" href="\/register"/);
+  assert.match(hero, /class="[^"]*border-\[#0f1867\][^"]*bg-white[^"]*text-\[#0f1867\][^"]*" href="\/login"/);
+});
+
 test('shop index shows the same category section after its product list', async () => {
   const html = await render(ShopIndex, { products, filters: {}, categories: [], categoryTree: [root] }, '/shop');
   assert.ok(html.includes('条件に一致する商品がありません。'));

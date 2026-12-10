@@ -2,23 +2,21 @@
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import ShopCategorySection from '../Components/ShopCategorySection.vue';
 import AppLayout from '../Layouts/AppLayout.vue';
+import heroImage from '../../images/home-hero.webp';
 defineProps({ categories: { type: Array, default: () => [] } });
 const page = usePage();
 </script>
 <template>
   <Head title="ホーム" />
   <AppLayout>
-    <section class="relative overflow-hidden rounded-3xl bg-emerald-950 px-8 py-16 text-white md:px-16 md:py-24">
-      <div aria-hidden="true" class="absolute -right-20 -top-20 h-80 w-80 rounded-full border-[50px] border-white/5"></div>
-      <div class="relative max-w-xl">
-        <p class="mb-5 text-xs font-semibold tracking-[.25em] text-emerald-300">WELCOME TO {{ page.props.systemName }}</p>
-        <h1 class="text-3xl font-semibold leading-relaxed md:text-5xl md:leading-snug">毎日に、<br>新しい楽しみを。</h1>
-        <p class="mt-6 max-w-md text-sm leading-8 text-emerald-100">{{ page.props.auth.user ? `${page.props.auth.user.name} さん、おかえりなさい。` : `${page.props.systemName}へようこそ。アカウントを作成して、これから始まるお買い物に備えましょう。` }}</p>
-        <div class="mt-9 flex flex-wrap items-start gap-3"><Link href="/shop" class="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-50">商品を見る →</Link>
-          <template v-if="!page.props.auth.user"><Link href="/register" class="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-50">新規登録する →</Link><Link href="/login" class="rounded-lg border border-white/40 px-6 py-3 text-sm hover:bg-white/10">ログイン</Link></template>
-          <Link v-else-if="page.props.auth.adminScreens?.length" href="/admin" class="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-emerald-950">管理画面へ →</Link>
-          <span v-else class="rounded-full bg-white/10 px-4 py-2 text-sm">ログイン中</span>
-        </div>
+    <!-- 768px以上ではボタンを画像の右下寄りの白い部分に重ね、それより狭い画面では画像の下に並べる。 -->
+    <section data-testid="home-hero" class="relative">
+      <h1 class="sr-only">{{ page.props.systemName }}｜毎日に新しい楽しみを。</h1>
+      <img :src="heroImage" width="1751" height="898" alt="Cocrea 毎日に新しい楽しみを。くらしをちょっと豊かにする雑貨と、つくる人の想いが詰まった農産物をお届けします。" class="block h-auto w-full rounded-3xl" />
+      <div data-testid="home-hero-actions" class="mt-6 flex flex-wrap items-center gap-3 md:absolute md:top-[72%] md:left-[38%] md:mt-0 md:gap-4 xl:gap-6"><Link href="/shop" class="rounded-lg bg-[#0f1867] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1b2585] xl:px-10 xl:text-base">商品を見る</Link>
+        <template v-if="!page.props.auth.user"><Link href="/register" class="rounded-lg bg-[#0f1867] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1b2585] xl:px-10 xl:text-base">新規登録する</Link><Link href="/login" class="rounded-lg border border-[#0f1867] bg-white px-6 py-3 text-sm text-[#0f1867] hover:bg-slate-50 xl:px-10 xl:text-base">ログイン</Link></template>
+        <Link v-else-if="page.props.auth.adminScreens?.length" href="/admin" class="rounded-lg border border-[#0f1867] bg-white px-6 py-3 text-sm font-semibold text-[#0f1867] hover:bg-slate-50 xl:px-10 xl:text-base">管理画面へ</Link>
+        <span v-else class="rounded-full bg-slate-100 px-4 py-2 text-sm text-slate-700">ログイン中</span>
       </div>
     </section>
     <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-8">

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import ProductImageEditor from '../../../Components/ProductImageEditor.vue';
 import CategoryPicker from '../../../Components/CategoryPicker.vue';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
@@ -48,6 +49,7 @@ function save(status) {
   } };
   form.post(props.saveUrl, options);
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 <template>
   <AdminLayout inline-flash>

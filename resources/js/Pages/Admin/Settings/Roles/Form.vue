@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../../unsavedChanges';
 import AdminLayout from '../../../../Layouts/AdminLayout.vue';
 
 const props = defineProps({ role: Object, screens: Array });
@@ -34,6 +35,7 @@ function save() {
   if (props.role) form.put(`/admin/settings/roles/${props.role.id}`, options);
   else form.post('/admin/settings/roles', options);
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

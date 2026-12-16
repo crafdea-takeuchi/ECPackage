@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 const props = defineProps({ googleAnalyticsId: String, saveUrl: String, settingsUrl: String });
@@ -12,6 +13,7 @@ function save() {
     onSuccess: () => { form.defaults({ google_analytics_id: props.googleAnalyticsId ?? '' }); form.reset(); },
   });
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

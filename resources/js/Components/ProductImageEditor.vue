@@ -200,7 +200,7 @@ onBeforeUnmount(() => previews.forEach(url => URL.revokeObjectURL(url)));
           <button type="button" class="rounded border px-3 py-1 text-xs" :disabled="disabled" @click="retry(row)">再試行</button>
         </div>
         <label class="block text-xs text-slate-600">画像の説明（任意）
-          <input :value="row.alt_text" maxlength="200" class="field mt-1" :disabled="Boolean(imagesUrl && !row.id)" @input="updateAlt(index, $event.target.value)" @change="saveAlt(row)" />
+          <input :value="row.alt_text" maxlength="200" data-unsaved-ignore class="field mt-1" :disabled="Boolean(imagesUrl && !row.id)" @input="updateAlt(index, $event.target.value)" @change="saveAlt(row)" />
         </label>
         <p v-if="row.alt_error" role="alert" class="mt-1 text-xs text-red-700">{{ row.alt_error }}</p>
         <p v-else-if="row.alt_saved" role="status" class="mt-1 text-xs text-emerald-700">説明を保存しました</p>

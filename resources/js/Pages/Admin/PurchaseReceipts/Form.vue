@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 import ReceiptExpirationFields from '../../../Components/ReceiptExpirationFields.vue';
 
@@ -35,6 +36,7 @@ function save(action) {
   if (props.receipt) form.put(`/admin/purchase-receipts/${props.receipt.id}`, options);
   else form.post('/admin/purchase-receipts', options);
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

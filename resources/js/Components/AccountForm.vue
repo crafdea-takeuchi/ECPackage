@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../unsavedChanges';
 import FormField from './FormField.vue';
 const props = defineProps({ admin: Boolean, adminRoles: { type: Array, default: () => [] }, canCreateAdmin: Boolean });
 const form = useForm({ name: '', name_kana: '', email: '', password: '', password_confirmation: '', ...(props.admin ? { role: 'customer', admin_role_id: null } : {}) });
@@ -15,6 +16,7 @@ function submit() {
   }
   form.post(props.admin ? '/admin/users' : '/register', { onFinish: () => form.reset('password', 'password_confirmation') });
 }
+useUnsavedChangesGuard(() => props.admin && (form.isDirty || selectedRole.value !== 'customer'));
 </script>
 <template>
   <form class="space-y-5" @submit.prevent="submit">

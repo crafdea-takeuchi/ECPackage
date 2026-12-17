@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 const props = defineProps({ supplier: Object, products: Array });
@@ -67,6 +68,7 @@ function save() {
   if (props.supplier) form.put(`/admin/suppliers/${props.supplier.id}`, options);
   else form.post('/admin/suppliers', options);
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

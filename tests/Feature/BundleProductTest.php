@@ -73,6 +73,21 @@ class BundleProductTest extends TestCase
         ])->assertSessionHasErrors(['bundle_components.1.component_product_id', 'bundle_components.0.component_product_id']);
     }
 
+    public function test_bundle_component_quantity_accepts_only_whole_numbers(): void
+    {
+        $context = $this->context();
+
+        foreach (['1.5', '0.0001', '0', '-1', '1000000', 'abc'] as $quantity) {
+            $this->actingAs($context['admin'])->post('/admin/products', [
+                'kind' => 'bundle', 'name' => '小数セット', 'unit_id' => $context['set']->id, 'registration_status' => 'confirmed',
+                'publication_status' => 'private', 'shortage_policy' => 'reject', 'default_sale_price' => '1',
+                'bundle_components' => [['component_product_id' => $context['first']->id, 'quantity' => $quantity]],
+            ])->assertSessionHasErrors(['bundle_components.0.quantity' => '構成数量は1〜999999の整数で入力してください。']);
+        }
+
+        $this->assertSame(0, Product::where('name', '小数セット')->count());
+    }
+
     public function test_confirm_and_cancel_bundle_order_deducts_and_restores_component_lots(): void
     {
         $context = $this->context();

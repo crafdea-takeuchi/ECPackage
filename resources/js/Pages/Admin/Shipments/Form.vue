@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 const props = defineProps({ shipment: Object, orders: Array, selectedOrderId: Number });
@@ -32,6 +33,7 @@ function save(action) {
 }
 const cancelForm = useForm({ reason: '' });
 function cancelShipment() { cancelForm.post(`/admin/shipments/${props.shipment.id}/cancel`, { preserveScroll: true, onSuccess: () => cancelForm.reset() }); }
+useUnsavedChangesGuard(() => form.isDirty || cancelForm.isDirty);
 </script>
 
 <template>

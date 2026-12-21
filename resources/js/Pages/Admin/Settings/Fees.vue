@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 const props = defineProps({ cashOnDeliveryFee: String, cashOnDeliveryAvailable: Boolean, maxFee: String, saveUrl: String, settingsUrl: String });
@@ -10,6 +11,7 @@ function save() {
   if (form.processing) return;
   form.put(props.saveUrl, { preserveScroll: true, onSuccess: () => { form.defaults({ cash_on_delivery_fee: inputValue(props.cashOnDeliveryFee) }); form.reset(); } });
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

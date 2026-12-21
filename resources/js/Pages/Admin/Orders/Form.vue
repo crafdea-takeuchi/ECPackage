@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 import BankTransferInstructions from '../../../Components/BankTransferInstructions.vue';
 import OrderAmounts from '../../../Components/Admin/OrderAmounts.vue';
@@ -40,6 +41,7 @@ function save(action) {
   if (props.order) form.put(`/admin/orders/${props.order.id}`, options);
   else form.post('/admin/orders', options);
 }
+useUnsavedChangesGuard(() => form.isDirty || cancelForm.isDirty);
 </script>
 
 <template>

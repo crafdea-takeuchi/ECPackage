@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 const props = defineProps({ bank: Object, registered: Boolean, fields: Object, accountTypes: Array, saveUrl: String, settingsUrl: String, updatedAt: String });
@@ -12,6 +13,7 @@ const maxLength = key => key === 'instructions' ? 2000 : key === 'account_number
 function save() {
   form.put(props.saveUrl, { preserveScroll: true, onSuccess: () => { form.defaults(values()); form.reset(); } });
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

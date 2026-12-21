@@ -58,6 +58,7 @@ class UserController extends Controller
                     'role_label' => $user->roleLabel(),
                     'is_current_user' => $user->is($request->user()),
                     'password_reset_url' => route('admin.users.password-reset', $user, false),
+                    'edit_url' => route('admin.users.edit', [$user, ...$this->listQuery($request->query())], false),
                 ]),
             'counts' => [
                 'all' => User::count(),
@@ -86,6 +87,65 @@ class UserController extends Controller
         event(new Registered($user));
 
         return redirect()->route('admin.dashboard')->with('status', 'アカウントを作成しました。');
+    }
+
+    public function edit(Request $request, User $user): Response
+    {
+        $this->ensureCanManage($request, $user);
+
+        return Inertia::render('Admin/EditUser', [
+            'account' => [
+                ...$user->only('id', 'name', 'name_kana', 'email', 'role', 'admin_role_id', 'email_verified_at'),
+                'is_current_user' => $user->is($request->user()),
+            ],
+            'adminRoles' => AdminRole::query()->orderBy('name')->get(['id', 'name']),
+            'canCreateAdmin' => $request->user()->isAdmin(),
+            'updateUrl' => route('admin.users.update', $user, false),
+            'listQuery' => (object) $this->listQuery($request->query()),
+            'listUrl' => route('admin.dashboard', $this->listQuery($request->query()), false),
+        ]);
+    }
+
+    /**
+     * お名前・フリガナ・メールアドレス・権限を変更する。パスワードは変更せず、必要なら再設定メールを送る。
+     * 管理画面で作成したアカウントと同じく、管理者が変更したメールアドレスは確認済みとして扱う。
+     */
+    public function update(AccountRequest $request, User $user): RedirectResponse
+    {
+        $this->ensureCanManage($request, $user);
+        $role = $request->validated('role');
+        $adminRoleId = $role === 'staff' ? (int) $request->validated('admin_role_id') : null;
+        if ($user->is($request->user()) && ($role !== $user->role || $adminRoleId !== $user->admin_role_id)) {
+            throw ValidationException::withMessages(['role' => '現在ログイン中のアカウントの権限は変更できません。']);
+        }
+
+        DB::transaction(function () use ($request, $user, $role, $adminRoleId): void {
+            $previousEmail = $user->email;
+            $user->fill($request->safe()->only(['name', 'name_kana', 'email']));
+            $user->role = $role;
+            $user->admin_role_id = $adminRoleId;
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = now();
+                DB::table('password_reset_tokens')->where('email', $previousEmail)->delete();
+            }
+            $user->save();
+        });
+
+        return redirect()->route('admin.dashboard', $this->listQuery($request->input('list_query')))->with('status', 'アカウントを保存しました。');
+    }
+
+    /**
+     * 編集画面から一覧へ戻るときに、一覧の検索条件とページを引き継ぐ。
+     * 保存時は権限の項目と名前が重ならないよう、検索条件を list_query にまとめて送る。
+     *
+     * @return array<string, string>
+     */
+    private function listQuery(mixed $query): array
+    {
+        return collect(is_array($query) ? $query : [])
+            ->only(['q', 'role', 'admin_role_id', 'verified', 'page'])
+            ->filter(fn (mixed $value): bool => is_string($value) && $value !== '')
+            ->all();
     }
 
     public function sendPasswordResetLink(Request $request, User $user): RedirectResponse

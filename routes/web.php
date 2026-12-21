@@ -145,6 +145,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::put('order-settings', [OrderSettingController::class, 'update'])->name('order-settings.update');
     Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->middleware('throttle:10,1')->name('users.store');
+    Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{user}', [UserController::class, 'update'])->middleware('throttle:10,1')->name('users.update');
     Route::post('/users/{user}/password-reset', [UserController::class, 'sendPasswordResetLink'])->middleware('throttle:6,1')->name('users.password-reset');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->middleware('throttle:10,1')->name('users.destroy');
 });

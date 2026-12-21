@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import PostalCodeShippingGroups from '../../../Components/Admin/PostalCodeShippingGroups.vue';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
@@ -17,6 +18,7 @@ function save() {
   if (form.processing) return;
   form.put(props.saveUrl, { preserveScroll: true, onSuccess: () => { form.defaults(values()); form.reset(); } });
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

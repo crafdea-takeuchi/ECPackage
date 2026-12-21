@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 const props = defineProps({ lots: Array });
@@ -29,6 +30,7 @@ const totalsByUnit = computed(() => {
 });
 function changeType() { form.lines.forEach(line => { line.quantity = ''; }); form.clearErrors(); }
 function submit() { form.post('/admin/stock-operations', { preserveScroll: true }); }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 
 <template>

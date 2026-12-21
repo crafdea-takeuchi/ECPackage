@@ -15,7 +15,7 @@ function toggle(id, checked) {
     <p class="mb-3 text-xs leading-6 text-slate-500">選ばなくても登録できます。選択中：{{ modelValue.length }} 件</p>
     <template v-if="categories.length">
       <label for="product-category-search" class="sr-only">商品分類候補を検索</label>
-      <input id="product-category-search" v-model="query" class="field mb-3" placeholder="商品分類名で絞り込み" />
+      <input id="product-category-search" v-model="query" data-unsaved-ignore class="field mb-3" placeholder="商品分類名で絞り込み" />
       <div class="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
         <label v-for="category in visible" :key="category.id" class="flex items-start gap-3 rounded-md p-3 text-sm hover:bg-slate-50" :class="!category.effective_active ? 'text-slate-400' : 'text-slate-700'">
           <input type="checkbox" class="mt-1 accent-emerald-800" :value="category.id" :checked="modelValue.includes(category.id)" :disabled="!category.effective_active && !retainedIds.includes(category.id)" @change="toggle(category.id, $event.target.checked)" />

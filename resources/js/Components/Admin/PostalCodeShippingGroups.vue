@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../unsavedChanges';
 
 const props = defineProps({
   groups: { type: Array, default: () => [] },
@@ -63,6 +64,7 @@ function deleteGroup(entry) {
     onFinish: () => { deletingId.value = null; },
   });
 }
+useUnsavedChangesGuard(() => createForm.isDirty || entries.value.some(entry => entry.form.isDirty));
 </script>
 
 <template>

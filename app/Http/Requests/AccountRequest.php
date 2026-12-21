@@ -42,13 +42,19 @@ class AccountRequest extends FormRequest
         $this->merge($normalized);
     }
 
+    /**
+     * 管理画面でのアカウント編集ではパスワードを変えない（本人へ再設定メールを送る）。
+     * メールアドレスは編集中のアカウント自身との重複を除いて確認する。
+     */
     public function rules(): array
     {
+        $updating = $this->routeIs('admin.users.update');
+
         return [
             'name' => ['required', 'string', 'max:100'],
             'name_kana' => ['required', 'string', 'max:100', 'regex:/\A[ァ-ヶー・ 　]+\z/u'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->withoutTrashed()],
-            'password' => ['required', 'string', 'max:72', 'confirmed', Password::min(12)->letters()->numbers()],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->withoutTrashed()->ignore($this->route('user'))],
+            'password' => $updating ? ['prohibited'] : ['required', 'string', 'max:72', 'confirmed', Password::min(12)->letters()->numbers()],
             'role' => $this->routeIs('admin.*') ? ['required', 'string', Rule::in($this->assignableRoles())] : ['prohibited'],
             'admin_role_id' => $this->routeIs('admin.*') ? ['nullable', 'required_if:role,staff', 'prohibited_unless:role,staff', 'integer', Rule::exists('admin_roles', 'id')] : ['prohibited'],
         ];

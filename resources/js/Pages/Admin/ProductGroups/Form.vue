@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { useUnsavedChangesGuard } from '../../../unsavedChanges';
 import ProductImageEditor from '../../../Components/ProductImageEditor.vue';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 const props = defineProps({ productGroup: Object, showUrl: String });
@@ -24,6 +25,7 @@ function save() {
   if (props.productGroup) form.post(`/admin/product-groups/${props.productGroup.id}`, options);
   else form.post('/admin/product-groups', options);
 }
+useUnsavedChangesGuard(() => form.isDirty);
 </script>
 <template>
   <AdminLayout>

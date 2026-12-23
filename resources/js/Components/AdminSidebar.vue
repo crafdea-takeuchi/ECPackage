@@ -36,6 +36,7 @@ onBeforeUnmount(() => {
 function isActive(link) {
   const path = page.url.split('?')[0];
 
+  if (link.screen === 'settings' && path === '/admin/member-pricing') return true;
   return link.exact ? path === link.href : path === link.href || path.startsWith(link.href + '/');
 }
 
@@ -80,6 +81,7 @@ function linkClasses(link) {
             v-for="link in group.links"
             :key="link.href"
             :href="link.href"
+            :aria-current="isActive(link) ? 'page' : undefined"
             :class="linkClasses(link)"
             @click="emit('close')"
           >

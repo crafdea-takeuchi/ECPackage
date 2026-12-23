@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Actions\Products\ImportLegacyCatalog;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -43,6 +44,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->call(ProductCatalogSeeder::class);
+        app(ImportLegacyCatalog::class)->handle();
 
         // Demo data is opt-in: php artisan db:seed --class=DemoCatalogSeeder
     }

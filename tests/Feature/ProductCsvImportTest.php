@@ -187,6 +187,20 @@ class ProductCsvImportTest extends TestCase
         ]);
     }
 
+    public function test_fractional_sale_price_is_rejected_by_csv_validation(): void
+    {
+        $import = $this->makeImport([$this->validRow(['標準販売単価' => '3000.5'])]);
+
+        app(CsvImportManager::class)->validate($import);
+
+        $this->assertSame(CsvImportStatus::Invalid, $import->fresh()->status);
+        $this->assertDatabaseHas('csv_import_errors', [
+            'csv_import_id' => $import->id,
+            'column' => '標準販売単価',
+            'message' => '標準販売単価は0以上、15桁以内の整数（円）で入力してください。',
+        ]);
+    }
+
     public function test_ready_product_csv_can_be_queued_from_detail_page(): void
     {
         Queue::fake();

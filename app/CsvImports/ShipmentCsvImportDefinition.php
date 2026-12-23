@@ -203,8 +203,8 @@ class ShipmentCsvImportDefinition implements CsvImportDefinition
 
         if (! $this->isPositiveDecimal($quantity)) {
             $this->error($errors, self::QUANTITY, '発送数量は0より大きい数値を小数4桁以内で入力してください。');
-        } elseif ($orderLine?->product?->unit !== null && $this->decimalPlaces($quantity) > $orderLine->product->unit->quantity_scale) {
-            $scale = $orderLine->product->unit->quantity_scale;
+        } elseif ($orderLine !== null && $this->decimalPlaces($quantity) > ($orderLine->product?->unit?->quantity_scale ?? 0)) {
+            $scale = ($orderLine->product?->unit?->quantity_scale ?? 0);
             $message = $scale === 0
                 ? 'この商品の発送数量は整数で入力してください。'
                 : "この商品の発送数量は小数{$scale}桁以内で入力してください。";

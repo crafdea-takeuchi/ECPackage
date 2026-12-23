@@ -10,6 +10,7 @@ use App\Models\OrderLine;
 use App\Models\OrderSetting;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -17,9 +18,9 @@ class ConfirmOrder
 {
     public function __construct(private RecordStockOperation $recordStockOperation) {}
 
-    public function handle(Order $order, User $actor): Order
+    public function handle(Order $order, User $actor, ?Collection $offers = null): Order
     {
-        return DB::transaction(function () use ($order, $actor): Order {
+        return DB::transaction(function () use ($order, $actor, $offers): Order {
             $current = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($current->status !== 'draft' || $current->stock_operation_id !== null) {
                 throw ValidationException::withMessages(['status' => 'この注文はすでに確定されています。']);
@@ -38,7 +39,21 @@ class ConfirmOrder
             $stockInputs = [];
             $allocationInputs = [];
             $lines = $current->lines()->with(['product.bundleComponents.componentProduct.unit'])->orderBy('line_number')->get();
+            $reserved = [];
             foreach ($lines as $line) {
+                if ($line->sale_group_id) {
+                    $key = 'g'.$line->sale_group_id.($line->product_id ? '-'.$line->product_id : '');
+                    $offer = $offers?->get($key);
+                    if (! $offer) {
+                        throw ValidationException::withMessages(['cart' => '販売形態を再確認してください。']);
+                    }
+                    if ($line->product_id) {
+                        $offer = clone $offer;
+                        $offer->setKeyType('int');
+                        $offer->id = $line->product_id;
+                    }
+                    $line->setRelation('product', $offer);
+                }
                 if ($current->order_source === 'customer') {
                     ProductSchedule::ensurePurchasable($line->product);
                 }
@@ -53,7 +68,12 @@ class ConfirmOrder
                         if (bccomp($remaining, '0', 4) !== 1) {
                             break;
                         }
-                        $allocated = bccomp((string) $lot->current_quantity, $remaining, 4) === -1 ? (string) $lot->current_quantity : $remaining;
+                        $left = bcsub((string) $lot->current_quantity, $reserved[$lot->id] ?? '0', 4);
+                        if (bccomp($left, '0', 4) <= 0) {
+                            continue;
+                        }
+                        $allocated = bccomp($left, $remaining, 4) === -1 ? $left : $remaining;
+                        $reserved[$lot->id] = bcadd($reserved[$lot->id] ?? '0', $allocated, 4);
                         $stockInputs[] = ['inventory_lot_id' => $lot->id, 'quantity' => $allocated, 'reason' => '注文 '.$current->order_number];
                         $allocationInputs[] = ['order_line_id' => $line->id, 'order_line_component_id' => $requirement['component_id'], 'inventory_lot_id' => $lot->id, 'quantity' => $allocated, 'unit_cost' => $lot->unit_purchase_price];
                         $remaining = bcsub($remaining, $allocated, 4);

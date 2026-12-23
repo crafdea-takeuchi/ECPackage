@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Shop;
 
 use App\Actions\Cart\LoadCart;
 use App\Actions\Orders\BankTransferDetails;
-use App\Actions\Orders\CalculateShippingFee;
 use App\Actions\Orders\CalculateTaxes;
+use App\Actions\Orders\CheckoutQuote;
 use App\Actions\Orders\PlaceCustomerOrder;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CheckoutRequest;
@@ -25,7 +25,7 @@ use function Illuminate\Support\defer;
 
 class CheckoutController extends Controller
 {
-    public function create(Request $request, LoadCart $loadCart, CalculateTaxes $calculateTaxes, CalculateShippingFee $calculateShippingFee): Response|RedirectResponse
+    public function create(Request $request, LoadCart $loadCart, CalculateTaxes $calculateTaxes, CheckoutQuote $quote): Response|RedirectResponse
     {
         abort_if($request->user()->canAccessAdmin(), 403);
         $cart = $loadCart->handle($request->session()->get('cart', []));
@@ -56,16 +56,14 @@ class CheckoutController extends Controller
             'total' => $amounts['total'],
             'prefectures' => Order::PREFECTURES,
             'paymentMethods' => Order::PAYMENT_METHODS,
-            'shippingFees' => $calculateShippingFee->forAllPrefectures($settings, $amounts['total']),
-            'postalCodeShippingFees' => $calculateShippingFee->forAllGroupPostalCodes($amounts['total']),
-            'paymentFees' => ['cash_on_delivery' => $settings?->cash_on_delivery_fee ?? '0.0000'],
+            ...$quote->handle($request->user(), $cart['items'], $amounts, $settings),
             'customerName' => $request->user()->name,
         ]);
     }
 
     public function store(CheckoutRequest $request, PlaceCustomerOrder $placeCustomerOrder): RedirectResponse
     {
-        $order = $placeCustomerOrder->handle($request->user(), $request->session()->get('cart', []), $request->validated('notes'), $request->shippingAddress(), $request->validated('payment_method'));
+        $order = $placeCustomerOrder->handle($request->user(), $request->session()->get('cart', []), $request->validated('notes'), $request->shippingAddress(), $request->validated('payment_method'), $request->validated('quote'));
         $request->session()->forget('cart');
         $this->sendOrderConfirmation($request->user(), $order);
 

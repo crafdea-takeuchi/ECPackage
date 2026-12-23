@@ -248,7 +248,7 @@ class ShippingSettingTest extends TestCase
         $this->actingAs(User::factory()->create())->withSession(['cart' => [$product->id => '2']])->get('/checkout')
             ->assertInertia(fn (Assert $page) => $page->where('subtotal', '200.0000')->where('total', '200.0000')
                 ->missing('shippingFee')->missing('shippingZoneFees')->missing('freeShippingThresholds'));
-        $this->post('/checkout', [
+        $this->submitCheckout([
             'notes' => null, 'payment_method' => 'bank_transfer', 'shipping_name' => '購入者', 'shipping_postal_code' => '100-0001',
             'shipping_prefecture' => '東京都', 'shipping_address_line1' => '千代田区1-1', 'shipping_address_line2' => null,
         ])->assertSessionHasNoErrors();

@@ -67,10 +67,10 @@ class ProductManagementTest extends TestCase
     {
         $this->freezeTime();
         $admin = User::factory()->admin()->create();
-        $this->actingAs($admin)->post('/admin/products', $this->input(['sku' => ' abc-001 ', 'registration_status' => 'confirmed', 'default_sale_price' => '1200.1250']))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/admin/products', $this->input(['sku' => ' abc-001 ', 'registration_status' => 'confirmed', 'default_sale_price' => '1200']))->assertSessionHasNoErrors();
         $product = Product::firstOrFail();
         $this->assertSame('ABC-001', $product->sku);
-        $this->assertSame('1200.1250', $product->default_sale_price);
+        $this->assertSame('1200.0000', $product->default_sale_price);
         $this->assertSame($admin->id, $product->confirmed_by);
         $this->assertTrue($product->confirmed_at->equalTo(now()));
         $this->assertSame('private', $product->publication_status);
@@ -94,9 +94,11 @@ class ProductManagementTest extends TestCase
     #[TestWith(['sku', '日本語', '商品コードは半角英数字・ハイフン・アンダースコアで入力してください。'])]
     #[TestWith(['publication_status', 'public', '仮登録の販売商品は公開できません。公開状態を確認してください。'])]
     #[TestWith(['registration_status', 'merged', '登録状態を選び直してください。'])]
-    #[TestWith(['default_sale_price', '-1', '単価は0以上、整数15桁・小数4桁以内で入力してください。'])]
-    #[TestWith(['default_sale_price', '1.00001', '単価は0以上、整数15桁・小数4桁以内で入力してください。'])]
-    #[TestWith(['default_sale_price', '1000000000000000', '単価は0以上、整数15桁・小数4桁以内で入力してください。'])]
+    #[TestWith(['default_sale_price', '-1', '通常価格は0以上、15桁以内の整数（円）で入力してください。'])]
+    #[TestWith(['default_sale_price', '1.00001', '通常価格は0以上、15桁以内の整数（円）で入力してください。'])]
+    #[TestWith(['default_sale_price', '1.5', '通常価格は0以上、15桁以内の整数（円）で入力してください。'])]
+    #[TestWith(['default_sale_price', '1.0000', '通常価格は0以上、15桁以内の整数（円）で入力してください。'])]
+    #[TestWith(['default_sale_price', '1000000000000000', '通常価格は0以上、15桁以内の整数（円）で入力してください。'])]
     #[TestWith(['unit_id', 999999, '有効な単位を選択してください。'])]
     public function test_invalid_product_is_not_saved(string $field, mixed $value, string $message): void
     {
@@ -159,7 +161,7 @@ class ProductManagementTest extends TestCase
     public function test_confirmation_requires_price_and_active_unit(): void
     {
         $unit = Unit::factory()->create(['status' => 'inactive']);
-        $this->actingAs(User::factory()->admin()->create())->post('/admin/products', $this->input(['registration_status' => 'confirmed', 'unit_id' => $unit->id]))->assertSessionHasErrors(['default_sale_price' => '本登録には標準販売単価が必要です。', 'unit_id' => '有効な単位を選択してください。']);
+        $this->actingAs(User::factory()->admin()->create())->post('/admin/products', $this->input(['registration_status' => 'confirmed', 'unit_id' => $unit->id]))->assertSessionHasErrors(['default_sale_price' => '本登録には通常価格が必要です。', 'unit_id' => '有効な単位を選択してください。']);
         $this->assertDatabaseCount('products', 0);
     }
 
@@ -194,8 +196,8 @@ class ProductManagementTest extends TestCase
         $admin = User::factory()->admin()->create();
         Product::factory()->count(21)->create(['name' => '検索対象', 'unit_id' => $unit->id, 'created_by' => $admin->id]);
         Product::factory()->create(['name' => '対象外', 'unit_id' => $unit->id, 'created_by' => $admin->id, 'sku' => 'FIND-001', 'registration_status' => 'confirmed', 'publication_status' => 'public']);
-        $this->actingAs($admin)->get('/admin/products?q=検索&registration_status=provisional&publication_status=private')->assertInertia(fn (Assert $page) => $page->where('products.total', 21)->has('products.data', 20)->where('products.last_page', 2)->where('products.next_page_url', fn ($url) => str_contains($url, 'registration_status=provisional')));
-        $this->get('/admin/products?q=FIND-001&registration_status=confirmed&publication_status=public')->assertInertia(fn (Assert $page) => $page->where('products.total', 1)->where('products.data.0.sku', 'FIND-001'));
+        $this->actingAs($admin)->get('/admin/products?q=検索&registration_status=provisional&publication_status=public')->assertInertia(fn (Assert $page) => $page->where('products.total', 21)->has('products.data', 20)->where('products.last_page', 2)->where('products.next_page_url', fn ($url) => str_contains($url, 'registration_status=provisional') && ! str_contains($url, 'publication_status')));
+        $this->get('/admin/products?q=FIND-001&registration_status=confirmed')->assertInertia(fn (Assert $page) => $page->where('products.total', 1)->where('products.data.0.sku', 'FIND-001'));
         $this->get('/admin/products?q=absent')->assertInertia(fn (Assert $page) => $page->where('products.total', 0));
     }
 

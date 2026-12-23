@@ -51,7 +51,7 @@ class OrderConfirmationMailTest extends TestCase
     private function checkout(User $customer, Product $product, string $paymentMethod): Order
     {
         $this->actingAs($customer)->withSession(['cart' => [$product->id => '2']])
-            ->post('/checkout', $this->checkoutInput($paymentMethod))
+            ->submitCheckout($this->checkoutInput($paymentMethod))
             ->assertSessionHasNoErrors();
 
         return Order::sole();
@@ -130,7 +130,7 @@ class OrderConfirmationMailTest extends TestCase
         $context = $this->context();
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '99']])
-            ->post('/checkout', $this->checkoutInput('cash_on_delivery'))
+            ->submitCheckout($this->checkoutInput('cash_on_delivery'))
             ->assertSessionHasErrors();
 
         $this->assertSame(0, Order::count());
@@ -163,7 +163,7 @@ class OrderConfirmationMailTest extends TestCase
     {
         $context = $this->context();
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput('cash_on_delivery'))
+            ->submitCheckout($this->checkoutInput('cash_on_delivery'))
             ->assertRedirect()
             ->assertSessionHas('status', 'ご注文を受け付けました。');
     }

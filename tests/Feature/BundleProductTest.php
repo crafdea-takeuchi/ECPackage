@@ -30,20 +30,20 @@ class BundleProductTest extends TestCase
 
     private function createBundle(array $context, string $shortagePolicy = 'reject'): Product
     {
-        $this->actingAs($context['admin'])->post('/admin/products', [
+        $bundle = Product::factory()->create([
             'kind' => 'bundle', 'name' => 'お試しセット', 'sku' => 'BUNDLE-01', 'unit_id' => $context['set']->id,
-            'registration_status' => 'confirmed', 'publication_status' => 'public', 'shortage_policy' => $shortagePolicy,
-            'default_sale_price' => '550', 'category_ids' => [], 'attribute_values' => [],
-            'bundle_components' => [
-                ['component_product_id' => $context['first']->id, 'quantity' => '2'],
-                ['component_product_id' => $context['second']->id, 'quantity' => '1'],
-            ],
-        ])->assertSessionHasNoErrors();
+            'registration_status' => 'confirmed', 'publication_status' => 'public', 'shortage_policy' => $shortagePolicy, 'default_sale_price' => '550',
+        ]);
+        $bundle->bundleComponents()->createMany([
+            ['component_product_id' => $context['first']->id, 'quantity' => '2', 'sort_order' => 0],
+            ['component_product_id' => $context['second']->id, 'quantity' => '1', 'sort_order' => 1],
+        ]);
+        $this->actingAs($context['admin']);
 
-        return Product::where('sku', 'BUNDLE-01')->firstOrFail();
+        return $bundle;
     }
 
-    public function test_admin_can_register_bundle_and_shop_shows_derived_availability(): void
+    public function test_legacy_bundle_still_shows_derived_availability(): void
     {
         $context = $this->context();
         $bundle = $this->createBundle($context);
@@ -63,14 +63,14 @@ class BundleProductTest extends TestCase
         $context = $this->context();
         $bundle = $this->createBundle($context);
 
-        $this->post('/admin/products', [
+        $this->actingAs($context['admin'])->post('/admin/products', [
             'kind' => 'bundle', 'name' => '不正セット', 'unit_id' => $context['set']->id, 'registration_status' => 'confirmed',
             'publication_status' => 'private', 'shortage_policy' => 'reject', 'default_sale_price' => '1',
             'bundle_components' => [
                 ['component_product_id' => $bundle->id, 'quantity' => '1'],
                 ['component_product_id' => $bundle->id, 'quantity' => '1'],
             ],
-        ])->assertSessionHasErrors(['bundle_components.1.component_product_id', 'bundle_components.0.component_product_id']);
+        ])->assertSessionHasErrors(['kind', 'bundle_components.1.component_product_id', 'bundle_components.0.component_product_id']);
     }
 
     public function test_bundle_component_quantity_accepts_only_whole_numbers(): void

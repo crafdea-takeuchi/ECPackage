@@ -13,8 +13,10 @@ const allGroups = [
     label: '商品登録・管理',
     description: '販売する商品の情報を整える',
     links: [
-      { href: '/admin/products', label: '販売商品', prefix: '/admin/products', screen: 'products' },
-      { href: '/admin/product-groups', label: '基本商品・属性', prefix: '/admin/product-groups', screen: 'product-groups' },
+      { href: '/admin/products', label: '商品管理', prefix: '/admin/products', screen: 'products' },
+      { href: '/admin/sale-groups', label: '販売形態管理', prefix: '/admin/sale-groups', screen: 'sale-groups' },
+      { href: '/admin/catalog-entries', label: '掲載管理', prefix: '/admin/catalog-entries', screen: 'catalog-entries' },
+      { href: '/admin/product-groups', label: '旧基本商品・属性', prefix: '/admin/product-groups', screen: 'product-groups' },
       { href: '/admin/categories', label: '商品分類', prefix: '/admin/categories', screen: 'categories' },
     ],
   },
@@ -55,6 +57,7 @@ const groups = allGroups
 function isActive(link) {
   const path = page.url.split('?')[0];
 
+  if (link.screen === 'settings' && path === '/admin/member-pricing') return true;
   return link.exact ? path === link.href : path.startsWith(link.prefix);
 }
 </script>
@@ -98,6 +101,7 @@ function isActive(link) {
                   v-for="link in group.links"
                   :key="link.href"
                   :href="link.href"
+                  :aria-current="isActive(link) ? 'page' : undefined"
                   class="rounded-lg border px-4 py-2 text-sm font-semibold transition"
                   :class="isActive(link) ? 'border-emerald-800 bg-emerald-800 text-white' : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50'"
                 >

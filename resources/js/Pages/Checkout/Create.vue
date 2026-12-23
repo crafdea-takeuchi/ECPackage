@@ -5,7 +5,7 @@ import BankTransferInstructions from '../../Components/BankTransferInstructions.
 import ProductImage from '../../Components/ProductImage.vue';
 import AppLayout from '../../Layouts/AppLayout.vue';
 
-const props = defineProps({ items: Array, subtotal: String, taxes: Array, taxAmount: String, total: String, prefectures: Array, paymentMethods: Object, paymentFees: { type: Object, default: () => ({}) }, shippingFees: { type: Object, default: () => ({}) }, postalCodeShippingFees: { type: Object, default: () => ({}) }, customerName: String, bankTransfer: Object });
+const props = defineProps({ quote: String, items: Array, subtotal: String, taxes: Array, taxAmount: String, total: String, prefectures: Array, paymentMethods: Object, paymentFees: { type: Object, default: () => ({}) }, shippingFees: { type: Object, default: () => ({}) }, postalCodeShippingFees: { type: Object, default: () => ({}) }, customerName: String, bankTransfer: Object });
 const form = useForm({ shipping_name: props.customerName ?? '', shipping_postal_code: '', shipping_prefecture: '', shipping_address_line1: '', shipping_address_line2: '', payment_method: Object.keys(props.paymentMethods ?? {})[0] ?? '', notes: '' });
 const money = value => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 4 }).format(Number(value) || 0);
 const paymentFee = computed(() => props.paymentFees?.[form.payment_method] ?? null);
@@ -49,7 +49,7 @@ watch(() => form.shipping_postal_code, value => {
     postalLookupMessage.value = '';
   }
 });
-function submit() { form.post('/checkout', { preserveScroll: true }); }
+function submit() { form.transform(data => ({ ...data, quote: props.quote })).post('/checkout', { preserveScroll: false }); }
 </script>
 
 <template>

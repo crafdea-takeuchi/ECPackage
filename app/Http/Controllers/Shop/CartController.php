@@ -26,6 +26,7 @@ class CartController extends Controller
 
         return Inertia::render('Cart/Index', [
             'items' => $cart['items'],
+            'missing' => $cart['missing'],
             'cartErrors' => $cart['errors'],
             'subtotal' => $amounts['subtotal'],
             'taxes' => $amounts['taxes'],
@@ -36,7 +37,7 @@ class CartController extends Controller
 
     public function store(CartItemRequest $request): RedirectResponse
     {
-        $product = Product::findOrFail($request->integer('product_id'));
+        $product = $request->offer;
         $cart = session('cart', []);
         if (array_key_exists($product->id, $cart)) {
             return back()->with('status', 'この商品はすでにカートに入っています。数量はカート画面で変更してください。');
@@ -49,8 +50,9 @@ class CartController extends Controller
         return back()->with('status', 'カートに追加しました。');
     }
 
-    public function update(CartItemRequest $request, Product $product): RedirectResponse
+    public function update(CartItemRequest $request, string $product): RedirectResponse
     {
+        $product = $request->offer;
         $quantity = (string) $request->validated('quantity');
         $this->ensureAvailable($product, $quantity);
         $cart = session('cart', []);
@@ -60,10 +62,10 @@ class CartController extends Controller
         return back()->with('status', 'カートの数量を変更しました。');
     }
 
-    public function destroy(Product $product): RedirectResponse
+    public function destroy(string $product): RedirectResponse
     {
         $cart = session('cart', []);
-        unset($cart[$product->id]);
+        unset($cart[$product]);
         session(['cart' => $cart]);
 
         return back()->with('status', 'カートから商品を削除しました。');
@@ -72,7 +74,7 @@ class CartController extends Controller
     private function ensureAvailable(Product $product, string $quantity): void
     {
         ProductSchedule::ensurePurchasable($product, 'product_id');
-        $available = $product->availableQuantity();
+        $available = $product->available_quantity;
         if ($product->shortage_policy !== 'backorder' && bccomp($quantity, $available, 4) === 1) {
             throw ValidationException::withMessages(['quantity' => "在庫数（{$available}）を超える数量はカートに入れられません。"]);
         }

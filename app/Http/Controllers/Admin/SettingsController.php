@@ -48,13 +48,21 @@ class SettingsController extends Controller
                 'status' => '現在の測定ID：'.($settings?->google_analytics_id ?? '未設定（計測しません）'),
                 'href' => route('admin.settings.google-analytics.edit', [], false), 'button' => '設定を開く'],
         ];
+        $memberPricingCard = null;
         if ($request->user()->isAdmin()) {
+            $memberPricingCard = [
+                'title' => '会員ランク・価格設定',
+                'description' => '会員ランクの追加・編集、初期ランクの選択、ランク別価格の切り替えを行います。',
+                'status' => 'ランク別価格：'.($settings?->member_pricing_enabled ? 'ON' : 'OFF'),
+                'href' => route('admin.member-pricing.index', [], false),
+                'button' => '会員ランク・価格設定を開く',
+            ];
             $roleCount = AdminRole::query()->count();
             $cards[] = ['title' => '権限設定', 'description' => '管理者・お客様以外の権限ロールを追加し、ロールごとに利用できる管理画面を設定します。',
                 'status' => '登録済みのロール：'.($roleCount === 0 ? 'なし（管理者・お客様のみ）' : $roleCount.'件'),
                 'href' => route('admin.settings.roles.index', [], false), 'button' => '設定を開く'];
         }
 
-        return Inertia::render('Admin/Settings/Index', ['cards' => $cards]);
+        return Inertia::render('Admin/Settings/Index', ['cards' => $cards, 'memberPricingCard' => $memberPricingCard]);
     }
 }

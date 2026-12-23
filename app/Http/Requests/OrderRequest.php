@@ -47,9 +47,9 @@ class OrderRequest extends FormRequest
             'lock_version' => [$this->route('order') ? 'required' : 'nullable', 'integer', 'min:0'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.id' => ['nullable', 'integer', Rule::exists('order_lines', 'id')],
-            'lines.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->where('registration_status', 'confirmed')],
+            'lines.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->where('registration_status', 'confirmed')->where('sale_stopped', false)],
             'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999999999999.9999', 'decimal:0,4'],
-            'lines.*.unit_sale_price' => ['required', 'numeric', 'min:0', 'max:999999999999999.9999', 'decimal:0,4'],
+            'lines.*.unit_sale_price' => ['required', 'regex:/^\d{1,15}$/D'],
         ];
     }
 
@@ -115,9 +115,7 @@ class OrderRequest extends FormRequest
             'lines.*.quantity.gt' => '注文数量は0より大きい数値で入力してください。',
             'lines.*.quantity.decimal' => '注文数量は小数4桁以内で入力してください。',
             'lines.*.unit_sale_price.required' => '販売単価を入力してください。',
-            'lines.*.unit_sale_price.numeric' => '販売単価は数値で入力してください。',
-            'lines.*.unit_sale_price.min' => '販売単価は0以上で入力してください。',
-            'lines.*.unit_sale_price.decimal' => '販売単価は小数4桁以内で入力してください。',
+            'lines.*.unit_sale_price.regex' => '販売単価は0以上、15桁以内の整数（円）で入力してください。',
         ];
     }
 

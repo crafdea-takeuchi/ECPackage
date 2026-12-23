@@ -9,6 +9,8 @@ namespace App\Enums;
 enum AdminScreen: string
 {
     case Products = 'products';
+    case SaleGroups = 'sale-groups';
+    case CatalogEntries = 'catalog-entries';
     case ProductGroups = 'product-groups';
     case Categories = 'categories';
     case Suppliers = 'suppliers';
@@ -25,6 +27,8 @@ enum AdminScreen: string
     public function label(): string
     {
         return match ($this) {
+            self::SaleGroups => '販売形態管理',
+            self::CatalogEntries => '掲載管理',
             self::Products => '販売商品',
             self::ProductGroups => '基本商品・属性',
             self::Categories => '商品分類',
@@ -44,7 +48,7 @@ enum AdminScreen: string
     public function group(): string
     {
         return match ($this) {
-            self::Products, self::ProductGroups, self::Categories => '商品登録・管理',
+            self::SaleGroups, self::CatalogEntries, self::Products, self::ProductGroups, self::Categories => '商品登録・管理',
             self::Suppliers, self::PurchaseReceipts, self::InventoryLots, self::StockOperations => '仕入・在庫管理',
             self::Orders, self::Shipments, self::Backorders, self::OrderSettings, self::Users => '注文・顧客管理',
             self::Settings => '設定',

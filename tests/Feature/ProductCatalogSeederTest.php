@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\CatalogEntry;
 use App\Models\Product;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ProductCatalogSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
@@ -11,6 +13,16 @@ use Tests\TestCase;
 class ProductCatalogSeederTest extends TestCase
 {
     use LazilyRefreshDatabase;
+
+    public function test_database_seeder_creates_catalog_entries_for_registered_products(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseCount('products', 3);
+        $this->assertDatabaseCount('catalog_entries', 3);
+        $this->assertSame(3, CatalogEntry::query()->where('is_visible', true)->count());
+    }
 
     public function test_it_seeds_the_registered_catalog_without_duplicates(): void
     {

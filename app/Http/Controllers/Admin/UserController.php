@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AccountRequest;
 use App\Models\AdminRole;
+use App\Models\CustomerRank;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +38,7 @@ class UserController extends Controller
         $verified = $filters['verified'] ?? null;
 
         return Inertia::render('Admin/Dashboard', [
+            'ranks' => $request->user()->isAdmin() ? CustomerRank::active()->get(['id', 'name']) : [],
             'filters' => ['q' => $term, 'role' => $role, 'admin_role_id' => $adminRoleId, 'verified' => $verified],
             'adminRoles' => AdminRole::query()->orderBy('name')->get(['id', 'name']),
             'users' => User::query()
@@ -55,6 +57,7 @@ class UserController extends Controller
                 ->withQueryString()
                 ->through(fn (User $user): array => [
                     ...$user->only('id', 'name', 'name_kana', 'email', 'role', 'email_verified_at', 'admin_password_reset_sent_at'),
+                    'customer_rank_id' => $request->user()->isAdmin() ? $user->customer_rank_id : null,
                     'role_label' => $user->roleLabel(),
                     'is_current_user' => $user->is($request->user()),
                     'password_reset_url' => route('admin.users.password-reset', $user, false),
@@ -83,7 +86,7 @@ class UserController extends Controller
         $user->role = $request->validated('role');
         $user->admin_role_id = $user->role === 'staff' ? $request->validated('admin_role_id') : null;
         $user->email_verified_at = now();
-        $user->save();
+        DB::transaction(fn () => $user->save());
         event(new Registered($user));
 
         return redirect()->route('admin.dashboard')->with('status', 'アカウントを作成しました。');

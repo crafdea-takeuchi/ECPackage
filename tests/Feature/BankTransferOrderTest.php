@@ -48,7 +48,7 @@ class BankTransferOrderTest extends TestCase
     {
         $context = $this->context();
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput())->assertSessionHasNoErrors();
+            ->submitCheckout($this->checkoutInput())->assertSessionHasNoErrors();
         $order = Order::sole();
         $this->assertSame('confirmed', $order->status);
         $this->assertSame(BankTransfer::details(), $order->bank_transfer_snapshot);
@@ -67,7 +67,7 @@ class BankTransferOrderTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->put(route('admin.settings.fees.update'), ['cash_on_delivery_fee' => 330])
             ->assertSessionHasNoErrors();
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '2']])
-            ->post('/checkout', $this->checkoutInput())->assertSessionHasNoErrors();
+            ->submitCheckout($this->checkoutInput())->assertSessionHasNoErrors();
         $order = Order::sole();
         $this->assertSame('bank_transfer', $order->payment_method);
         $this->assertSame('200.0000', $order->subtotal);
@@ -82,7 +82,7 @@ class BankTransferOrderTest extends TestCase
         $context = $this->context(false);
         $cart = [$context['product']->id => '1'];
         $this->actingAs($context['customer'])->withSession(['cart' => $cart])
-            ->post('/checkout', $this->checkoutInput())->assertSessionHasErrors([
+            ->submitCheckout($this->checkoutInput())->assertSessionHasErrors([
                 'payment_method' => '振込先が設定されていないため、銀行振込の注文を確定できません。管理者へお問い合わせください。',
             ]);
         $this->assertDatabaseCount('orders', 0);
@@ -97,7 +97,7 @@ class BankTransferOrderTest extends TestCase
         $context = $this->context();
         $original = BankTransfer::details();
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput())->assertSessionHasNoErrors();
+            ->submitCheckout($this->checkoutInput())->assertSessionHasNoErrors();
         $order = Order::sole();
         $this->actingAs(User::factory()->admin()->create())->put(route('admin.settings.bank-transfer.update'), BankTransfer::details([
             'bank_name' => '新銀行', 'account_number' => '987654321',

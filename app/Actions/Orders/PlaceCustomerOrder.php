@@ -2,6 +2,7 @@
 
 namespace App\Actions\Orders;
 
+use App\Actions\Payments\StripeGateway;
 use App\Actions\Products\CatalogOffers;
 use App\Actions\Products\Prices;
 use App\Actions\Products\ProductSchedule;
@@ -41,6 +42,7 @@ class PlaceCustomerOrder
             $order = new Order(['customer_id' => $customer->id, 'ordered_on' => today()->format('Y-m-d'), 'notes' => $notes, ...$shippingAddress, 'payment_method' => $paymentMethod]);
             $order->order_source = 'customer';
             $order->status = 'draft';
+            $order->payment_status = $paymentMethod === 'card' ? 'pending' : null;
             $order->created_by = $customer->id;
             $this->assignOrderNumber->handle($order);
 
@@ -79,6 +81,9 @@ class PlaceCustomerOrder
             if (! hash_equals($currentQuote['quote'], $quote ?? '')) {
                 throw ValidationException::withMessages(['quote' => '価格・送料・手数料または注文内容が変わりました。最新の明細と合計をご確認のうえ、もう一度確定してください。'])->redirectTo(route('checkout.create'));
             }
+            if ($paymentMethod === 'card' && ! ($settings?->acceptsCardPayments() ?? false)) {
+                throw ValidationException::withMessages(['payment_method' => 'クレジットカード決済は現在ご利用いただけません。別のお支払い方法を選択してください。']);
+            }
             $shippingFee = $this->calculateShippingFee->handle($settings, $shippingAddress['shipping_prefecture'], $amounts['total'], $shippingAddress['shipping_postal_code']);
             $paymentFee = $this->paymentFee($settings, $paymentMethod);
             $total = bcadd(bcadd($amounts['total'], $shippingFee, 4), $paymentFee, 4);
@@ -90,6 +95,9 @@ class PlaceCustomerOrder
             $order->shipping_fee = $shippingFee;
             $order->payment_fee = $paymentFee;
             $order->total = $total;
+            if ($paymentMethod === 'card') {
+                StripeGateway::amountInYen($order);
+            }
             $order->save();
 
             return $this->confirmOrder->handle($order, $customer, $products);

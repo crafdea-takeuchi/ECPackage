@@ -7,21 +7,19 @@ use App\Actions\Orders\BankTransferDetails;
 use App\Actions\Orders\CalculateTaxes;
 use App\Actions\Orders\CheckoutQuote;
 use App\Actions\Orders\PlaceCustomerOrder;
+use App\Actions\Orders\SendOrderConfirmation;
+use App\Actions\Payments\StartCardPayment;
+use App\Actions\Payments\StripeGateway;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CheckoutRequest;
-use App\Mail\OrderConfirmation;
 use App\Models\Order;
 use App\Models\OrderSetting;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
-use Throwable;
-
-use function Illuminate\Support\defer;
+use Stripe\Exception\ApiErrorException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class CheckoutController extends Controller
 {
@@ -55,45 +53,30 @@ class CheckoutController extends Controller
             'taxAmount' => $amounts['tax_amount'],
             'total' => $amounts['total'],
             'prefectures' => Order::PREFECTURES,
-            'paymentMethods' => Order::PAYMENT_METHODS,
+            'paymentWindowMinutes' => StripeGateway::PAYMENT_WINDOW_MINUTES,
+            'paymentMethods' => ($settings?->acceptsCardPayments() ?? false) ? Order::PAYMENT_METHODS : array_diff_key(Order::PAYMENT_METHODS, ['card' => true]),
             ...$quote->handle($request->user(), $cart['items'], $amounts, $settings),
             'customerName' => $request->user()->name,
         ]);
     }
 
-    public function store(CheckoutRequest $request, PlaceCustomerOrder $placeCustomerOrder): RedirectResponse
+    public function store(CheckoutRequest $request, PlaceCustomerOrder $placeCustomerOrder, SendOrderConfirmation $sendOrderConfirmation, StartCardPayment $startCardPayment): SymfonyResponse
     {
         $order = $placeCustomerOrder->handle($request->user(), $request->session()->get('cart', []), $request->validated('notes'), $request->shippingAddress(), $request->validated('payment_method'), $request->validated('quote'));
         $request->session()->forget('cart');
-        $this->sendOrderConfirmation($request->user(), $order);
+        if ($order->payment_method !== 'card') {
+            $sendOrderConfirmation->handle($request->user(), $order);
 
-        return to_route('orders.show', $order)->with('status', 'ご注文を受け付けました。');
-    }
+            return to_route('orders.show', $order)->with('status', 'ご注文を受け付けました。');
+        }
 
-    /**
-     * 注文確認メールを完了画面を返した後に送る。送信がエラーになったときは config('mail.retry') の回数まで再送する。
-     * 注文はすでに確定しているため、再送しても送れなかった場合はエラーを記録するだけにする。
-     */
-    private function sendOrderConfirmation(User $customer, Order $order): void
-    {
-        defer(function () use ($customer, $order): void {
-            try {
-                retry(
-                    max(0, (int) config('mail.retry.times')) + 1,
-                    function (int $attempt) use ($customer, $order): void {
-                        try {
-                            Mail::to($customer)->send(new OrderConfirmation($order));
-                        } catch (Throwable $exception) {
-                            Log::warning('注文確認メールの送信に失敗しました。', ['order_number' => $order->order_number, 'attempt' => $attempt, 'error' => $exception->getMessage()]);
+        // カード決済の注文確認メールは、Stripeで支払いが確認できてから送る。
+        try {
+            return Inertia::location($startCardPayment->handle($order));
+        } catch (ApiErrorException $exception) {
+            report($exception);
 
-                            throw $exception;
-                        }
-                    },
-                    max(0, (int) config('mail.retry.sleep_milliseconds')),
-                );
-            } catch (Throwable $exception) {
-                report($exception);
-            }
-        });
+            return to_route('orders.show', $order)->withErrors(['payment' => '決済ページを開けませんでした。少し時間をおいて「お支払いへ進む」からお手続きください。']);
+        }
     }
 }

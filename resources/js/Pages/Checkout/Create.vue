@@ -5,7 +5,7 @@ import BankTransferInstructions from '../../Components/BankTransferInstructions.
 import ProductImage from '../../Components/ProductImage.vue';
 import AppLayout from '../../Layouts/AppLayout.vue';
 
-const props = defineProps({ quote: String, items: Array, subtotal: String, taxes: Array, taxAmount: String, total: String, prefectures: Array, paymentMethods: Object, paymentFees: { type: Object, default: () => ({}) }, shippingFees: { type: Object, default: () => ({}) }, postalCodeShippingFees: { type: Object, default: () => ({}) }, customerName: String, bankTransfer: Object });
+const props = defineProps({ quote: String, items: Array, subtotal: String, taxes: Array, taxAmount: String, total: String, prefectures: Array, paymentMethods: Object, paymentWindowMinutes: { type: Number, default: 30 }, paymentFees: { type: Object, default: () => ({}) }, shippingFees: { type: Object, default: () => ({}) }, postalCodeShippingFees: { type: Object, default: () => ({}) }, customerName: String, bankTransfer: Object });
 const form = useForm({ shipping_name: props.customerName ?? '', shipping_postal_code: '', shipping_prefecture: '', shipping_address_line1: '', shipping_address_line2: '', payment_method: Object.keys(props.paymentMethods ?? {})[0] ?? '', notes: '' });
 const money = value => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 4 }).format(Number(value) || 0);
 const paymentFee = computed(() => props.paymentFees?.[form.payment_method] ?? null);
@@ -68,6 +68,7 @@ function submit() { form.transform(data => ({ ...data, quote: props.quote })).po
       <section class="rounded-xl border border-slate-200 bg-white p-6"><h2 class="text-lg font-bold">決済方法</h2><div class="mt-5 sm:w-1/2"><label for="payment-method" class="mb-2 block text-sm font-medium">お支払い方法 <span class="text-red-600">*</span></label><select id="payment-method" v-model="form.payment_method" class="field" required :aria-invalid="!!form.errors.payment_method"><option v-for="(label, value) in paymentMethods" :key="value" :value="value">{{ label }}</option></select></div>
         <BankTransferInstructions v-if="bankTransfer" :payment-method="form.payment_method" :bank="bankTransfer" holder-kana-only show-transfer-note />
         <p v-else-if="form.payment_method === 'bank_transfer'" class="mt-5 text-sm text-amber-800" role="status">振込先が設定されていません。</p>
+        <p v-if="form.payment_method === 'card'" class="mt-5 text-sm text-slate-600">注文を確定すると、決済サービスStripeのお支払いページへ移動します。カード情報は当店のサーバーには保存されません。注文の確定から{{ paymentWindowMinutes }}分以内にお支払いを完了してください。期限を過ぎるとご注文は自動で取り消され、確保した在庫も解放されます。</p>
         <p v-if="form.payment_method === 'cash_on_delivery'" class="mt-5 text-sm text-slate-600">商品お届け時に、配達員へご注文合計（税込）{{ money(orderTotal) }} 円をお支払いください。</p>
       </section>
       <section class="rounded-xl border border-slate-200 bg-white p-6"><label for="checkout-notes" class="mb-2 block text-sm font-medium">ご要望・備考</label><textarea id="checkout-notes" v-model="form.notes" class="field min-h-24" maxlength="2000"></textarea></section><div class="flex justify-end"><button type="submit" class="btn-primary min-w-52" :disabled="form.processing">{{ form.processing ? '注文中…' : '注文を確定する' }}</button></div></form>

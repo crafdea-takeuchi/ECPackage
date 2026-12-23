@@ -25,6 +25,7 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\ShipmentController;
 use App\Http\Controllers\Admin\ShippingSettingController;
 use App\Http\Controllers\Admin\StockOperationController;
+use App\Http\Controllers\Admin\StripeSettingController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\SystemNameSettingController;
 use App\Http\Controllers\Admin\UserController;
@@ -33,10 +34,12 @@ use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\ProductImageController;
+use App\Http\Controllers\Shop\CardPaymentController;
 use App\Http\Controllers\Shop\CartController;
 use App\Http\Controllers\Shop\CheckoutController;
 use App\Http\Controllers\Shop\CustomerOrderController;
 use App\Http\Controllers\Shop\ShopController;
+use App\Http\Controllers\StripeWebhookController;
 use App\Http\Middleware\AuthorizeAdminScreen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +52,7 @@ Route::get('/', fn (ListShopCategories $categories) => Inertia::render('Home', [
 ]))->name('home');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
 Route::get('/shop/{product}', [ShopController::class, 'show'])->name('shop.show');
+Route::post('/stripe/webhook', StripeWebhookController::class)->name('stripe.webhook');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart', [CartController::class, 'store'])->name('cart.store');
 Route::patch('/cart/{product}', [CartController::class, 'update'])->name('cart.update');
@@ -80,6 +84,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
         Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
         Route::get('/orders/{order}', [CustomerOrderController::class, 'show'])->name('orders.show');
+        Route::post('/orders/{order}/payment', [CardPaymentController::class, 'store'])->middleware('throttle:10,1')->name('orders.payment');
     });
 });
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 'verified', AuthorizeAdminScreen::class])->group(function (): void {
@@ -143,6 +148,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::put('settings/system-name', [SystemNameSettingController::class, 'update'])->name('settings.system-name.update');
     Route::get('settings/google-analytics', [GoogleAnalyticsSettingController::class, 'edit'])->name('settings.google-analytics.edit');
     Route::put('settings/google-analytics', [GoogleAnalyticsSettingController::class, 'update'])->name('settings.google-analytics.update');
+    Route::get('settings/stripe', [StripeSettingController::class, 'edit'])->name('settings.stripe.edit');
+    Route::put('settings/stripe', [StripeSettingController::class, 'update'])->middleware('throttle:10,1')->name('settings.stripe.update');
+    Route::delete('settings/stripe', [StripeSettingController::class, 'destroy'])->middleware('throttle:10,1')->name('settings.stripe.destroy');
     Route::get('settings/shipping', [ShippingSettingController::class, 'edit'])->name('settings.shipping.edit');
     Route::put('settings/shipping', [ShippingSettingController::class, 'update'])->name('settings.shipping.update');
     Route::post('settings/shipping/postal-code-groups', [PostalCodeShippingGroupController::class, 'store'])->name('settings.shipping.postal-code-groups.store');

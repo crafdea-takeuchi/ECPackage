@@ -29,6 +29,17 @@ class Order extends Model
     public const PAYMENT_METHODS = [
         'bank_transfer' => '銀行振込',
         'cash_on_delivery' => '代引き',
+        'card' => 'クレジットカード',
+    ];
+
+    /**
+     * クレジットカード注文の支払い状態。Stripe Checkout Session の状態から決める。
+     */
+    public const PAYMENT_STATUSES = [
+        'pending' => 'お支払い待ち',
+        'paid' => 'お支払い済み',
+        'failed' => 'お支払い失敗',
+        'expired' => 'お支払い期限切れ',
     ];
 
     protected $fillable = [
@@ -37,7 +48,7 @@ class Order extends Model
         'shipping_address_line1', 'shipping_address_line2', 'payment_method',
     ];
 
-    protected $hidden = ['bank_transfer_snapshot'];
+    protected $hidden = ['bank_transfer_snapshot', 'stripe_checkout_session_id', 'stripe_payment_intent_id'];
 
     protected function casts(): array
     {
@@ -51,6 +62,7 @@ class Order extends Model
             'confirmed_at' => 'datetime',
             'backorder_completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'paid_at' => 'datetime',
             'lock_version' => 'integer',
             'bank_transfer_snapshot' => 'encrypted:array',
         ];

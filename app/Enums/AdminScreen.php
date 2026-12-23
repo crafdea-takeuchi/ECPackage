@@ -61,11 +61,11 @@ enum AdminScreen: string
     }
 
     /**
-     * ルート名から画面を判定する。権限設定のように管理者だけが使う画面は null を返す。
+     * ルート名から画面を判定する。権限設定や決済代行設定のように管理者だけが使う画面は null を返す。
      */
     public static function forRouteName(?string $routeName): ?self
     {
-        if ($routeName === null || ! str_starts_with($routeName, 'admin.') || str_starts_with($routeName, 'admin.settings.roles.')) {
+        if ($routeName === null || ! str_starts_with($routeName, 'admin.') || str_starts_with($routeName, 'admin.settings.roles.') || str_starts_with($routeName, 'admin.settings.stripe.')) {
             return null;
         }
         $segment = explode('.', substr($routeName, 6))[0];

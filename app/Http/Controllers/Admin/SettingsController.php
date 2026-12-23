@@ -61,6 +61,14 @@ class SettingsController extends Controller
             $cards[] = ['title' => '権限設定', 'description' => '管理者・お客様以外の権限ロールを追加し、ロールごとに利用できる管理画面を設定します。',
                 'status' => '登録済みのロール：'.($roleCount === 0 ? 'なし（管理者・お客様のみ）' : $roleCount.'件'),
                 'href' => route('admin.settings.roles.index', [], false), 'button' => '設定を開く'];
+            $stripeRegistered = $settings?->stripe_secret_key !== null;
+            $stripeMode = OrderSetting::stripeKeyMode($settings?->stripe_secret_key);
+            $cards[] = ['title' => '決済代行設定', 'description' => 'クレジットカード決済に使うStripeのAPIキーを登録します。キーは暗号化して保存します。',
+                'status' => ($stripeRegistered ? 'APIキー：登録済み'.match ($stripeMode) {
+                    'live' => '（本番モード）', 'test' => '（テストモード）', default => ''
+                } : 'APIキー：未登録')."\nWebhook署名シークレット：".($settings?->stripe_webhook_secret !== null ? '登録済み' : '未登録'),
+                'warning' => ! ($settings?->acceptsCardPayments() ?? false),
+                'href' => route('admin.settings.stripe.edit', [], false), 'button' => '設定を開く'];
         }
 
         return Inertia::render('Admin/Settings/Index', ['cards' => $cards, 'memberPricingCard' => $memberPricingCard]);

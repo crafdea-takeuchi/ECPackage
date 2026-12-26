@@ -96,7 +96,7 @@ class AssignOrderNumberTest extends TestCase
         InventoryLot::factory()->create(['product_id' => $product->id, 'current_quantity' => 10]);
         $customer = User::factory()->create();
 
-        $this->actingAs($customer)->withSession(['cart' => [$product->id => '1']])->post('/checkout', [
+        $this->actingAs($customer)->withSession(['cart' => [$product->id => '1']])->submitCheckout([
             'notes' => null, 'payment_method' => 'cash_on_delivery', 'shipping_name' => '購入者',
             'shipping_postal_code' => '100-0001', 'shipping_prefecture' => '東京都',
             'shipping_address_line1' => '千代田区1-1', 'shipping_address_line2' => null,

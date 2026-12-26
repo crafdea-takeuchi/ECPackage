@@ -2,16 +2,22 @@
 
 namespace App\Actions\Products;
 
+use App\Models\CatalogEntry;
 use App\Models\Product;
+use App\Models\SaleGroup;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 class ProductSchedule
 {
-    public const FIELDS = [
+    public const PUBLICATION_FIELDS = [
         'publication_starts_at' => '公開開始日時',
         'publication_ends_at' => '公開終了日時',
+    ];
+
+    public const FIELDS = [
+        ...self::PUBLICATION_FIELDS,
         'sale_starts_at' => '販売開始日時',
         'sale_ends_at' => '販売終了日時',
     ];
@@ -86,7 +92,7 @@ class ProductSchedule
         return $values;
     }
 
-    public static function formValues(?Product $product): array
+    public static function formValues(Product|CatalogEntry|null $product): array
     {
         $values = [];
         foreach (self::FIELDS as $field => $label) {
@@ -100,7 +106,12 @@ class ProductSchedule
     {
         $now = CarbonImmutable::now('UTC')->format('Y-m-d H:i:s.u');
 
-        return $query->where('products.registration_status', 'confirmed')->where('products.publication_status', 'public')
+        return $query->where('products.sale_stopped', false)->whereNotIn('products.id', SaleGroup::where('legacy_live', false)->whereNotNull('legacy_product_id')->select('legacy_product_id'))
+            ->where(fn ($q) => $q->where('products.kind', 'bundle')->orWhereNotNull('products.product_group_id')->orWhereHas('catalogEntry', fn ($c) => $c->where('is_visible', true))->orWhereDoesntHave('catalogEntry'))
+            ->where(fn ($query) => $query->whereNull('products.product_group_id')
+                ->orWhereNotIn('products.product_group_id', SaleGroup::where('legacy_live', false)->whereNotNull('legacy_group_id')->select('legacy_group_id'))
+                ->orWhereHas('catalogEntry', fn ($q) => $q->where('is_visible', true)))
+            ->where('products.registration_status', 'confirmed')->where('products.publication_status', 'public')
             ->whereNotNull('products.default_sale_price')
             ->where(fn ($q) => $q->whereNull('products.publication_starts_at')->orWhere('products.publication_starts_at', '<=', $now))
             ->where(fn ($q) => $q->whereNull('products.publication_ends_at')->orWhere('products.publication_ends_at', '>', $now));
@@ -109,7 +120,7 @@ class ProductSchedule
     public static function state(Product $product): string
     {
         $now = CarbonImmutable::now('UTC');
-        if ($product->registration_status !== 'confirmed' || $product->publication_status !== 'public') {
+        if ($product->sale_stopped || $product->registration_status !== 'confirmed' || $product->publication_status !== 'public') {
             return 'private';
         }
         if ($product->publication_starts_at && $now->lessThan($product->publication_starts_at)) {

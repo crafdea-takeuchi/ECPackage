@@ -158,7 +158,7 @@ class OrderController extends Controller
         $productIds = $order?->lines->pluck('product_id')->all() ?? [];
 
         return Product::where(function ($query) use ($productIds): void {
-            $query->where('registration_status', 'confirmed');
+            $query->where('registration_status', 'confirmed')->where('sale_stopped', false);
             if ($productIds !== []) {
                 $query->orWhereIn('id', $productIds);
             }

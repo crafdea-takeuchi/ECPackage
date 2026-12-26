@@ -1,7 +1,6 @@
 <?php
 
 use App\CsvImports\ProductCsvImportDefinition;
-use App\CsvImports\ProductDisplayOrderCsvImportDefinition;
 use App\CsvImports\PurchaseReceiptCsvImportDefinition;
 use App\CsvImports\ShipmentCsvImportDefinition;
 use App\CsvImports\StockOperationCsvImportDefinition;
@@ -21,14 +20,6 @@ return [
     ],
 
     'field_descriptions' => [
-        'product_display_orders' => [
-            ['name' => '対象種別', 'requirement' => '必須', 'description' => '「基本商品」または「販売商品」を入力します。ダウンロードした値は変更しないでください。', 'example' => '基本商品'],
-            ['name' => '対象ID', 'requirement' => '必須', 'description' => '更新対象を一意に識別するIDです。ダウンロードした値は変更しないでください。', 'example' => '12'],
-            ['name' => '商品コード', 'requirement' => '確認用', 'description' => '販売商品の照合に使用します。基本商品では空欄です。ダウンロードした値は変更しないでください。', 'example' => 'PAN-001'],
-            ['name' => '商品名', 'requirement' => '確認用', 'description' => '対象商品の照合に使用します。ダウンロードした値は変更しないでください。', 'example' => '鉄フライパン'],
-            ['name' => '表示順', 'requirement' => '任意', 'description' => '1～999999の整数を入力します。小さい数ほど先に表示し、空欄は設定済み商品の後に表示します。', 'example' => '10'],
-            ['name' => '更新番号', 'requirement' => '必須', 'description' => 'ダウンロード後の更新を検知する番号です。変更せず、そのまま取り込んでください。', 'example' => '0'],
-        ],
         'products' => [
             ['name' => '商品コード', 'requirement' => '必須', 'description' => '販売商品を一意に識別するコードです。既存商品とCSV内の重複は登録できません。半角英数字・ハイフン・アンダースコアを使用できます。', 'example' => 'PAN-001'],
             ['name' => '商品名', 'requirement' => '必須', 'description' => '管理画面とショップに表示する販売商品名です。200文字以内で入力します。', 'example' => '鉄フライパン 26cm'],
@@ -37,7 +28,7 @@ return [
             ['name' => '登録状態', 'requirement' => '必須', 'description' => '「仮登録」または「本登録」を入力します。', 'example' => '本登録'],
             ['name' => '公開状態', 'requirement' => '必須', 'description' => '「非公開」または「公開」を入力します。仮登録の商品は公開にできません。', 'example' => '公開'],
             ['name' => '在庫不足時', 'requirement' => '必須', 'description' => '在庫が不足した場合の扱いとして「販売停止」または「取り寄せ」を入力します。', 'example' => '取り寄せ'],
-            ['name' => '標準販売単価', 'requirement' => '本登録時必須', 'description' => '0以上、整数15桁・小数4桁以内の金額を入力します。仮登録では空欄にできます。', 'example' => '3000'],
+            ['name' => '標準販売単価', 'requirement' => '本登録時必須', 'description' => '0以上、15桁以内の整数（円）で入力します。仮登録では空欄にできます。', 'example' => '3000'],
             ['name' => '税率コード', 'requirement' => '任意', 'description' => '税率管理に登録されている有効なコードを入力します。', 'example' => 'standard'],
             ['name' => '基本商品', 'requirement' => '任意', 'description' => '有効な基本商品の名前を入力します。属性を入力する場合は指定が必要です。', 'example' => 'フライパン'],
             ['name' => '商品分類', 'requirement' => '任意', 'description' => '登録済みの商品分類を完全な階層名で指定します。階層は半角の「>」で表し、複数指定する場合は半角の「|」で区切ります。「>」前後のスペースは省略できます。', 'example' => 'オーラルケア > 歯ブラシ|各種洗浄/消臭剤 > ハンドソープ'],
@@ -96,7 +87,6 @@ return [
     */
     'definitions' => [
         'products' => ProductCsvImportDefinition::class,
-        'product_display_orders' => ProductDisplayOrderCsvImportDefinition::class,
         'purchase_receipts' => PurchaseReceiptCsvImportDefinition::class,
         'stock_operations' => StockOperationCsvImportDefinition::class,
         'shipments' => ShipmentCsvImportDefinition::class,

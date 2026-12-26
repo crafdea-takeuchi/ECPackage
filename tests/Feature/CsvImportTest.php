@@ -158,8 +158,8 @@ class CsvImportTest extends TestCase
     {
         $customer = User::factory()->create();
 
-        $this->actingAs($customer)->get('/admin/products/csv-imports')->assertForbidden();
-        $this->actingAs($customer)->post('/admin/products/csv-imports', [])->assertForbidden();
+        $this->actingAs($customer)->get('/admin/purchase-receipts/csv-imports')->assertForbidden();
+        $this->actingAs($customer)->post('/admin/purchase-receipts/csv-imports', [])->assertForbidden();
     }
 
     private function makeImport(string $contents, ?User $creator = null, string $type = 'unregistered'): CsvImport

@@ -76,8 +76,9 @@ class ShipmentRequest extends FormRequest
                     continue;
                 }
                 $quantity = (string) ($input['quantity'] ?? '');
-                if (is_numeric($quantity) && $this->decimalPlaces($quantity) > $line->product->unit->quantity_scale) {
-                    $validator->errors()->add("lines.$index.quantity", $line->product->unit->quantity_scale === 0 ? 'この商品の発送数量は整数で入力してください。' : "この商品の発送数量は小数{$line->product->unit->quantity_scale}桁以内で入力してください。");
+                $scale = $line->product?->unit?->quantity_scale ?? 0;
+                if (is_numeric($quantity) && $this->decimalPlaces($quantity) > $scale) {
+                    $validator->errors()->add("lines.$index.quantity", $scale === 0 ? 'この商品の発送数量は整数で入力してください。' : "この商品の発送数量は小数{$scale}桁以内で入力してください。");
                 }
                 if (! is_numeric($quantity)) {
                     continue;

@@ -32,6 +32,7 @@ class CheckoutRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'quote' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'shipping_name' => ['required', 'string', 'max:100'],
             'shipping_postal_code' => ['required', 'string', 'regex:/\A\d{3}-?\d{4}\z/'],

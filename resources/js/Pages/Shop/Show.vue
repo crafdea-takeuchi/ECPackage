@@ -78,7 +78,7 @@ function addToCart() {
 
         <p class="mt-5 text-xs text-slate-400">{{ product.sku }}</p>
         <h1 class="mt-2 text-3xl font-bold tracking-tight text-emerald-950">{{ product.name }}</h1>
-        <p v-if="product.group" class="mt-2 text-sm text-slate-500">基本商品：{{ product.group.name }}</p>
+        <p v-if="product.group" class="mt-2 text-sm text-slate-500">販売形態：{{ product.group.name }}</p>
 
         <div v-if="variants.length > 1" class="mt-6">
           <label for="product-variant" class="mb-2 block text-sm font-semibold text-slate-800">バリエーション</label>

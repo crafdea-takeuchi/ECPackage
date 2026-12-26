@@ -133,7 +133,7 @@ class OrderLifecycleTest extends TestCase
         $context = $this->context('2', 'backorder');
 
         $this->actingAs($context['customer'])->post('/cart', ['product_id' => $context['product']->id, 'quantity' => '5'])->assertSessionHasNoErrors();
-        $this->post('/checkout', $this->checkoutInput('取り寄せ可'))->assertSessionHasNoErrors();
+        $this->submitCheckout($this->checkoutInput('取り寄せ可'))->assertSessionHasNoErrors();
 
         $order = Order::with('lines')->firstOrFail();
         $this->assertSame('confirmed', $order->status);
@@ -148,7 +148,7 @@ class OrderLifecycleTest extends TestCase
         Notification::fake();
         $context = $this->context('2', 'backorder');
         $this->actingAs($context['customer'])->post('/cart', ['product_id' => $context['product']->id, 'quantity' => '5'])->assertSessionHasNoErrors();
-        $this->post('/checkout', $this->checkoutInput(null))->assertSessionHasNoErrors();
+        $this->submitCheckout($this->checkoutInput(null))->assertSessionHasNoErrors();
         $order = Order::firstOrFail();
 
         $input = [

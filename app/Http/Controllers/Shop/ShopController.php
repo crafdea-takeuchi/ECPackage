@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Actions\Orders\CalculateTaxes;
+use App\Actions\Products\CatalogOffers;
 use App\Actions\Products\ListShopCategories;
 use App\Actions\Products\ListShopProductGroups;
+use App\Actions\Products\Prices;
 use App\Actions\Products\ProductSchedule;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
@@ -34,12 +36,33 @@ class ShopController extends Controller
         ]);
     }
 
-    public function show(Product $product, CalculateTaxes $calculateTaxes): Response
+    public function show(string $product, CalculateTaxes $calculateTaxes, CatalogOffers $offers): Response
     {
-        abort_unless(ProductSchedule::visible($product), 404);
+        if (preg_match('/^g(\d+)(?:-\d+)?$/D', $product, $matches)) {
+            $entry = $offers->entries([(int) $matches[1]])->first();
+            abort_unless($entry, 404);
+            $variants = $offers->members($entry);
+            $selected = $variants->firstWhere('id', $product);
+            abort_unless($selected && ProductSchedule::visible($selected), 404);
+            Prices::apply($variants, auth()->user());
+            foreach ($variants as $variant) {
+                $variant->price_including_tax = $calculateTaxes->handle([['tax_rate_name' => $variant->taxRate?->name, 'tax_rate' => $variant->taxRate?->rate ?? '0', 'amount' => $variant->default_sale_price]])['total'];
+            }
+
+            return Inertia::render('Shop/Show', ['product' => $selected, 'variants' => $variants]);
+        }
+        abort_unless(ctype_digit($product), 404);
+        $product = Product::publiclyVisible()->findOrFail($product);
+        if ($product->catalogEntry?->display_name) {
+            $product->name = $product->catalogEntry->display_name;
+        }
+        if ($product->product_group_id && $product->catalogEntry?->is_visible) {
+            $product->product_group_id = null;
+        }
+        $product->unsetRelation('catalogEntry');
 
         $product->load($this->detailRelations());
-        $this->addShopAttributes($product, $calculateTaxes);
+
         $this->sortAttributeValues($product);
 
         $variants = collect();
@@ -52,10 +75,14 @@ class ShopController extends Controller
                 ->get()
                 ->sortByDesc(fn (Product $variant): bool => $variant->is($product))
                 ->values()
-                ->each(function (Product $variant) use ($calculateTaxes): void {
-                    $this->addShopAttributes($variant, $calculateTaxes);
+                ->each(function (Product $variant): void {
                     $this->sortAttributeValues($variant);
                 });
+        }
+
+        Prices::apply(collect([$product])->concat($variants), auth()->user());
+        foreach (collect([$product])->concat($variants) as $member) {
+            $this->addShopAttributes($member, $calculateTaxes);
         }
 
         return Inertia::render('Shop/Show', [

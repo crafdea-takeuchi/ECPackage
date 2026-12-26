@@ -41,7 +41,7 @@ async function renderPage(component, props) {
   let html;
   await createInertiaApp({
     page: { component: 'Test', url: '/admin/settings', version: null, props: {
-      auth: { user: { id: 1, name: '管理者', role: 'admin', email_verified_at: '2026-11-16' }, adminScreens: ['products', 'product-groups', 'categories', 'suppliers', 'purchase-receipts', 'inventory-lots', 'stock-operations', 'orders', 'shipments', 'backorders', 'order-settings', 'users', 'settings'] },
+      auth: { user: { id: 1, name: '管理者', role: 'admin', email_verified_at: '2026-11-16' }, adminScreens: ['products', 'sale-groups', 'catalog-entries', 'categories', 'suppliers', 'purchase-receipts', 'inventory-lots', 'stock-operations', 'orders', 'shipments', 'backorders', 'order-settings', 'users', 'accounts', 'settings'] },
       flash: { status: null }, cart: { count: 0 }, errors: {}, adminSettingsUrl: '/admin/settings', systemName: 'EC02', ...props,
     } },
     render: () => '', resolve: () => component,
@@ -55,14 +55,20 @@ async function renderPage(component, props) {
 }
 
 test('settings entry preserves admin menus and uses responsive cards without dead links', async () => {
-  const html = await renderPage(Settings, { cards: [
+  const html = await renderPage(Settings, {
+    memberPricingCard: { title: '会員ランク・価格設定', href: '/admin/member-pricing', button: '設定を開く' },
+    cards: [
     { title: '振込先設定', description: '振込先を登録します。', status: '振込先設定済み', account_number: '****890', href: '/admin/settings/bank-transfer', button: '設定を開く' },
     { title: '手数料設定', description: '支払方法に応じた手数料', status: '現在の代引き手数料：330円', href: '/admin/settings/fees', button: '設定を開く' },
     { title: '送料設定', description: '地域ごとの送料', status: '送料が設定されていません', warning: true, href: '/admin/settings/shipping', button: '設定を開く' },
   ] });
-  for (const label of ['各種設定', '販売商品', '基本商品・属性', '商品分類', '仕入先', '入庫', 'ロット在庫', '出庫・在庫調整', '注文', '発送', '取り寄せ', '注文設定', 'アカウント']) assert.ok(html.includes(label), label);
+  for (const label of ['各種設定', '商品管理', '販売形態管理', '掲載管理', '商品分類', '仕入先', '入庫', 'ロット在庫', '出庫・在庫調整', '注文', '発送', '取り寄せ', '注文設定', 'アカウント']) assert.ok(html.includes(label), label);
   assert.ok(html.includes('href="/admin/settings"'));
   assert.ok(html.includes('href="/admin/order-settings"'));
+  assert.doesNotMatch(html, /href="\/admin\/product-groups"/);
+  for (const path of ['/admin/products', '/admin/sale-groups', '/admin/catalog-entries', '/admin/member-pricing']) {
+    assert.ok(html.includes('href="' + path + '"'), path);
+  }
   assert.ok(html.includes('href="/admin/settings/bank-transfer"'));
   assert.ok(!html.includes('href="/admin/units"'));
   assert.ok(!html.includes('href="/admin/tax-rates"'));

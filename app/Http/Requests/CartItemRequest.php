@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Products\CatalogOffers;
 use App\Actions\Products\ProductSchedule;
 use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,8 @@ use Illuminate\Validation\Validator;
 
 class CartItemRequest extends FormRequest
 {
+    public ?Product $offer = null;
+
     public function authorize(): bool
     {
         return true;
@@ -23,7 +26,7 @@ class CartItemRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'product_id' => [Rule::requiredIf(! $this->route('product')), 'nullable', 'integer', Rule::exists('products', 'id')],
+            'product_id' => [Rule::requiredIf(! $this->route('product')), 'nullable', 'regex:/^(?:[0-9]+|g[0-9]+(?:-[0-9]+)?)$/D'],
             'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999999999.9999', 'decimal:0,4'],
         ];
     }
@@ -34,7 +37,9 @@ class CartItemRequest extends FormRequest
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
-            $product = $this->route('product') ?? Product::with('unit:id,quantity_scale')->find($this->integer('product_id'));
+            $key = $this->route('product') ?? $this->input('product_id');
+            $product = app(CatalogOffers::class)->products([$key])->get($key);
+            $this->offer = $product;
             if (! $product || ProductSchedule::reason($product) !== null) {
                 $validator->errors()->add('product_id', $product ? $product->name.'：'.ProductSchedule::reason($product) : '現在購入できる商品を選び直してください。');
 

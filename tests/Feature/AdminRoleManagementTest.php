@@ -131,7 +131,7 @@ class AdminRoleManagementTest extends TestCase
                 ->where('googleAnalyticsId', null));
         $this->get('/admin/shipments')->assertOk();
         $this->get('/admin/products')->assertForbidden();
-        $this->get('/admin/products/csv-imports')->assertForbidden();
+        $this->get('/admin/purchase-receipts/csv-imports')->assertForbidden();
         $this->post('/admin/categories', ['name' => '野菜'])->assertForbidden();
         $this->get('/admin/settings')->assertForbidden();
         $this->get('/admin/users/create')->assertForbidden();
@@ -188,7 +188,7 @@ class AdminRoleManagementTest extends TestCase
         $user = User::where('email', 'hanako@example.com')->sole();
         $this->assertSame('staff', $user->role);
         $this->assertTrue($user->adminRole->is($role));
-        $this->get(route('admin.dashboard'))->assertInertia(fn (Assert $page) => $page
+        $this->get(route('admin.users.settings-index'))->assertInertia(fn (Assert $page) => $page
             ->where('users.data.0.role_label', '出荷担当')
             ->where('counts.staff', 1));
     }
@@ -208,7 +208,7 @@ class AdminRoleManagementTest extends TestCase
     public function test_staff_with_account_screen_cannot_create_admin(): void
     {
         $role = AdminRole::factory()->create();
-        $this->actingAs($this->staff([AdminScreen::Users]));
+        $this->actingAs($this->staff([AdminScreen::Accounts]));
 
         $this->get(route('admin.users.create'))->assertInertia(fn (Assert $page) => $page->where('canCreateAdmin', false));
         $this->post(route('admin.users.store'), [...$this->account(), 'role' => 'admin'])->assertSessionHasErrors('role');
@@ -223,14 +223,14 @@ class AdminRoleManagementTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $customer = User::factory()->create();
-        $this->actingAs($this->staff([AdminScreen::Users]));
+        $this->actingAs($this->staff([AdminScreen::Accounts]));
 
         $this->post(route('admin.users.password-reset', $admin))->assertForbidden();
         $this->delete(route('admin.users.destroy', $admin))->assertForbidden();
         $this->assertNotSoftDeleted($admin);
         $this->assertNull($admin->refresh()->admin_password_reset_sent_at);
 
-        $this->delete(route('admin.users.destroy', $customer))->assertRedirect(route('admin.dashboard'));
+        $this->delete(route('admin.users.destroy', $customer))->assertRedirect(route('admin.users.settings-index'));
         $this->assertSoftDeleted($customer);
     }
 

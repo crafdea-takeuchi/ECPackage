@@ -4,18 +4,19 @@ import { useForm } from '@inertiajs/vue3';
 import { useUnsavedChangesGuard } from '../unsavedChanges';
 import FormField from './FormField.vue';
 // account を渡すと管理画面でのアカウント編集になる。編集ではパスワードを扱わない（再設定メールで本人が変更する）。
-const props = defineProps({ admin: Boolean, adminRoles: { type: Array, default: () => [] }, canCreateAdmin: Boolean, account: { type: Object, default: null }, updateUrl: String, listQuery: { type: Object, default: () => ({}) } });
+const props = defineProps({ admin: Boolean, customerOnly: Boolean, adminRoles: { type: Array, default: () => [] }, canCreateAdmin: Boolean, account: { type: Object, default: null }, updateUrl: String, createUrl: { type: String, default: '/admin/users' }, listQuery: { type: Object, default: () => ({}) } });
 const editing = computed(() => Boolean(props.account));
+const canChooseRole = computed(() => props.admin && !props.customerOnly);
 const account = props.account;
 const form = useForm(account
-  ? { name: account.name ?? '', name_kana: account.name_kana ?? '', email: account.email ?? '', role: account.role, admin_role_id: account.role === 'staff' ? account.admin_role_id : null, list_query: props.listQuery }
-  : { name: '', name_kana: '', email: '', password: '', password_confirmation: '', ...(props.admin ? { role: 'customer', admin_role_id: null } : {}) });
+  ? { name: account.name ?? '', name_kana: account.name_kana ?? '', email: account.email ?? '', ...(canChooseRole.value ? { role: account.role, admin_role_id: account.role === 'staff' ? account.admin_role_id : null } : {}), list_query: props.listQuery }
+  : { name: '', name_kana: '', email: '', password: '', password_confirmation: '', ...(canChooseRole.value ? { role: 'customer', admin_role_id: null } : {}) });
 // 権限の選択肢。追加したロールは「staff:ロールID」として選び、送信時に role と admin_role_id に分ける。
 const initialRole = account ? (account.role === 'staff' ? `staff:${account.admin_role_id}` : account.role) : 'customer';
 const selectedRole = ref(initialRole);
 const roleError = computed(() => form.errors.role || form.errors.admin_role_id);
 function submit() {
-  if (props.admin) {
+  if (canChooseRole.value) {
     const [role, roleId] = selectedRole.value.split(':');
     form.role = role;
     form.admin_role_id = roleId ? Number(roleId) : null;
@@ -24,7 +25,7 @@ function submit() {
     form.put(props.updateUrl);
     return;
   }
-  form.post(props.admin ? '/admin/users' : '/register', { onFinish: () => form.reset('password', 'password_confirmation') });
+  form.post(props.admin ? props.createUrl : '/register', { onFinish: () => form.reset('password', 'password_confirmation') });
 }
 useUnsavedChangesGuard(() => props.admin && (form.isDirty || selectedRole.value !== initialRole));
 </script>
@@ -33,7 +34,7 @@ useUnsavedChangesGuard(() => props.admin && (form.isDirty || selectedRole.value 
     <FormField id="name" v-model="form.name" label="お名前" autocomplete="name" placeholder="例：山田 太郎" :error="form.errors.name" />
     <FormField id="name_kana" v-model="form.name_kana" label="フリガナ" placeholder="例：ヤマダ タロウ" hint="全角カタカナで入力してください。" :error="form.errors.name_kana" />
     <FormField id="email" v-model="form.email" label="メールアドレス" type="email" autocomplete="email" :error="form.errors.email" />
-    <div v-if="admin">
+    <div v-if="canChooseRole">
       <label for="role" class="mb-2 block text-sm font-medium">権限</label>
       <select id="role" v-model="selectedRole" class="field disabled:bg-slate-100" :disabled="account?.is_current_user">
         <option value="customer">お客様</option>

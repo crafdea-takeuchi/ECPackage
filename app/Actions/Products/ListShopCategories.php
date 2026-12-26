@@ -2,6 +2,7 @@
 
 namespace App\Actions\Products;
 
+use App\Models\CatalogEntry;
 use App\Models\Category;
 use App\Models\Product;
 
@@ -42,6 +43,11 @@ class ListShopCategories
                 }
             });
 
+        CatalogEntry::visibleGroups()->with('categories:id')->get()->each(function ($entry) use (&$productsByCategory) {
+            foreach ($entry->categories as $category) {
+                $productsByCategory[$category->id][] = 'g'.$entry->sale_group_id;
+            }
+        });
         $visible = $options->map(function (array $option) use ($nodes, $productsByCategory): array {
             $productIds = collect(Category::subtreeIds($option['id'], $nodes))
                 ->flatMap(fn (int $id): array => $productsByCategory[$id] ?? [])

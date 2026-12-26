@@ -160,7 +160,7 @@ class ProductScheduleTest extends TestCase
             Product::whereKey($product->id)->update(['sale_ends_at' => now()->subSecond()]);
         });
         $this->actingAs(User::factory()->create())->withSession(['cart' => [$product->id => '1']])
-            ->post('/checkout', $this->checkoutInput())->assertSessionHasErrors('cart');
+            ->submitCheckout($this->checkoutInput())->assertSessionHasErrors('cart');
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('order_lines', 0);
         $this->assertDatabaseCount('stock_operations', 0);

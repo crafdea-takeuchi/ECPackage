@@ -3,6 +3,7 @@
 namespace App\Actions\Products;
 
 use App\Models\ProductGroup;
+use App\Models\SaleGroup;
 use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ class SyncProductImages
     }
 
     /** Called inside the product transaction, after acquiring its row lock. */
-    public function sync(ProductGroup $product, ?array $images): void
+    public function sync(ProductGroup|SaleGroup $product, ?array $images): void
     {
         if ($images === null) {
             return;

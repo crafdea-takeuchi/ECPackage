@@ -197,37 +197,6 @@ class CsvImportController extends Controller
     {
         $type = (string) $request->route('csv_import_type');
         $context = match ($type) {
-            'product_display_orders' => [
-                'type' => $type,
-                'title' => '商品表示順CSV変更',
-                'description' => '基本商品と単独販売商品の表示順をCSVで一括変更します。',
-                'parent_label' => '販売商品管理',
-                'parent_url' => '/admin/products',
-                'base_url' => '/admin/products/display-orders/csv-imports',
-                'page_prefix' => 'Admin/Products/CsvImports',
-                'help' => [
-                    'ダウンロードしたCSVの「表示順」だけを編集してください。行を削除した対象は変更されません。',
-                    '基本商品に属する販売商品は基本商品単位で設定します。基本商品に属していない販売商品は販売商品単位で設定します。',
-                    '表示順は0～999999の整数です。小さい数ほど先に表示し、空欄は未設定に戻します。',
-                    '対象種別・対象ID・商品コード・商品名・更新番号は照合に使用するため変更しないでください。',
-                ],
-            ],
-            'products' => [
-                'type' => $type,
-                'title' => '販売商品CSV取込',
-                'description' => '販売商品をCSVから検証し、一括登録します。',
-                'parent_label' => '販売商品管理',
-                'parent_url' => '/admin/products',
-                'base_url' => '/admin/products/csv-imports',
-                'page_prefix' => 'Admin/Products/CsvImports',
-                'help' => [
-                    '新規の単品商品だけを登録します。既存商品の更新、セット商品、画像は対象外です。',
-                    '登録状態は「仮登録／本登録」、公開状態は「非公開／公開」を入力します。',
-                    '在庫不足時は「販売停止／取り寄せ」を入力します。',
-                    '登録済みの商品分類を完全な階層名で指定します。階層は半角の「>」で表し、複数指定する場合は半角の「|」で区切ります。「>」前後のスペースは省略できます。（例: オーラルケア > 歯ブラシ|各種洗浄/消臭剤 > ハンドソープ）',
-                    '属性は 属性コード=値 を | で区切ります（例: color=赤|size=26）。',
-                ],
-            ],
             'purchase_receipts' => [
                 'type' => $type,
                 'title' => '入庫CSV取込',
@@ -280,11 +249,9 @@ class CsvImportController extends Controller
         $context['type_label'] = config("csv-imports.types.{$type}", $type);
         $context['fields'] = config("csv-imports.field_descriptions.{$type}", []);
         $context['template_available'] = $registry?->has($type) ?? false;
-        $context['template_section_title'] = $type === 'product_display_orders' ? '現在の表示順CSV・項目説明' : 'CSVひな形・項目説明';
-        $context['template_download_label'] = $type === 'product_display_orders' ? '現在の表示順CSVをダウンロード' : 'CSVひな形をダウンロード';
-        $context['template_description'] = $type === 'product_display_orders'
-            ? 'ダウンロードしたCSVの「表示順」だけを編集し、不要な行は削除してアップロードしてください。'
-            : 'ひな形の列名と順番は変更せず、2行目以降にデータを入力してください。';
+        $context['template_section_title'] = 'CSVひな形・項目説明';
+        $context['template_download_label'] = 'CSVひな形をダウンロード';
+        $context['template_description'] = 'ひな形の列名と順番は変更せず、2行目以降にデータを入力してください。';
 
         return $context;
     }

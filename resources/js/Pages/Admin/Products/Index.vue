@@ -21,7 +21,6 @@ const money = value => value === null ? '未設定' : new Intl.NumberFormat('ja-
         <p class="mt-3 text-sm text-slate-500">単体商品の通常価格・在庫・販売形態への登録状況を確認できます。ショップの表示順と公開設定は掲載管理で確認・変更できます。</p>
       </div>
       <div class="flex flex-wrap gap-3 lg:shrink-0">
-        <Link href="/admin/products/csv-imports/create" class="whitespace-nowrap rounded-lg border border-emerald-700 bg-white px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50">CSVで一括登録</Link>
         <Link href="/admin/products/create" class="btn-primary whitespace-nowrap">＋ 単体商品を登録</Link>
       </div>
     </div>

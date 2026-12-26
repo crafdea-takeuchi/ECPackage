@@ -89,14 +89,7 @@ class ProductController extends Controller
         return Inertia::render('Admin/Products/Index', [
             'products' => $query->orderByRaw($displayOrder.' IS NULL')->orderByRaw($displayOrder)
                 ->orderByRaw($sortName)->orderBy('products.name')->orderBy('products.id')
-                ->paginate(20)->appends($filters)
-                ->through(function ($product) {
-                    if ($product->group) {
-                        $product->group->setAttribute('show_url', route('admin.product-groups.show', $product->group, false));
-                    }
-
-                    return $product;
-                }),
+                ->paginate(20)->appends($filters),
             'indexUrl' => route('admin.products.index', [], false),
             'filters' => $filters,
             'categories' => Category::treeOptions(),
@@ -110,24 +103,19 @@ class ProductController extends Controller
     {
         $data = $request->validate([
             'product_group_id' => ['nullable', 'integer', Rule::exists('product_groups', 'id')->where('status', 'active')],
-            'from_product_group_id' => ['nullable', 'integer', Rule::exists('product_groups', 'id')->where('status', 'active')],
         ]);
         $groupId = $data['product_group_id'] ?? null;
-        abort_if(isset($data['from_product_group_id']) && (int) $data['from_product_group_id'] !== (int) $groupId, 422);
 
-        return Inertia::render('Admin/Products/Form', ['pricing' => PriceEditor::form(null), 'scheduleValues' => ProductSchedule::formValues(null), 'product' => null, 'selectedGroupId' => $groupId, 'returnGroup' => isset($data['from_product_group_id']) ? $this->returnGroup((int) $data['from_product_group_id']) : null, 'saveUrl' => route('admin.products.store', [], false), 'componentProducts' => $this->componentProducts(), 'groups' => $this->groups(), 'categories' => Category::treeOptions(), 'units' => Unit::where('status', 'active')->orderBy('id')->get(['id', 'name', 'code']), 'taxRates' => $this->taxRates()]);
+        return Inertia::render('Admin/Products/Form', ['pricing' => PriceEditor::form(null), 'scheduleValues' => ProductSchedule::formValues(null), 'product' => null, 'selectedGroupId' => $groupId, 'saveUrl' => route('admin.products.store', [], false), 'componentProducts' => $this->componentProducts(), 'groups' => $this->groups(), 'categories' => Category::treeOptions(), 'units' => Unit::where('status', 'active')->orderBy('id')->get(['id', 'name', 'code']), 'taxRates' => $this->taxRates()]);
     }
 
     public function edit(Request $request, Product $product, DeleteCatalogItem $delete): Response
     {
         abort_unless(in_array($product->registration_status, ['provisional', 'confirmed'], true), 404);
 
-        $data = $request->validate(['from_product_group_id' => ['nullable', 'integer', Rule::exists('product_groups', 'id')]]);
-        abort_if(isset($data['from_product_group_id']) && (int) $data['from_product_group_id'] !== $product->product_group_id, 404);
-
         $deleteBlockedReasons = $request->user()->isAdmin() ? $delete->blockedReasons($product) : [];
 
-        return Inertia::render('Admin/Products/Form', ['deleteBlockedReasons' => $deleteBlockedReasons, 'impact' => $request->user()->isAdmin() ? collect(app(StopProduct::class)->impact($product))->except('groups')->all() : null, 'pricing' => PriceEditor::form($product), 'scheduleValues' => ProductSchedule::formValues($product), 'returnGroup' => isset($data['from_product_group_id']) ? $this->returnGroup((int) $data['from_product_group_id']) : null, 'saveUrl' => route('admin.products.update', $product, false), 'componentProducts' => $this->componentProducts($product), 'product' => $product->load(['images', 'categories:id,name', 'attributeValues.definition', 'group', 'bundleComponents.componentProduct.unit']), 'imagesUrl' => route('admin.products.images.store', $product, false), 'groups' => $this->groups(), 'categories' => Category::treeOptions(), 'units' => Unit::where('status', 'active')->orderBy('id')->get(['id', 'name', 'code']), 'taxRates' => $this->taxRates($product)]);
+        return Inertia::render('Admin/Products/Form', ['deleteBlockedReasons' => $deleteBlockedReasons, 'impact' => $request->user()->isAdmin() ? collect(app(StopProduct::class)->impact($product))->except('groups')->all() : null, 'pricing' => PriceEditor::form($product), 'scheduleValues' => ProductSchedule::formValues($product), 'saveUrl' => route('admin.products.update', $product, false), 'componentProducts' => $this->componentProducts($product), 'product' => $product->load(['images', 'categories:id,name', 'attributeValues.definition', 'group', 'bundleComponents.componentProduct.unit']), 'imagesUrl' => route('admin.products.images.store', $product, false), 'groups' => $this->groups(), 'categories' => Category::treeOptions(), 'units' => Unit::where('status', 'active')->orderBy('id')->get(['id', 'name', 'code']), 'taxRates' => $this->taxRates($product)]);
     }
 
     public function resume(Request $request, Product $product): RedirectResponse
@@ -162,7 +150,7 @@ class ProductController extends Controller
             $groupId = $request->integer('product_group_id') ?: null;
             app(ValidateProductVariant::class)->lockGroup($groupId);
             $this->saveGroupDisplayOrder($request, $groupId);
-            $product = new Product($request->safe()->except(['pricing', 'lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'from_product_group_id', 'group_display_order', 'group_lock_version', ...($groupId ? ['display_order'] : []), ...array_keys(ProductSchedule::FIELDS)]));
+            $product = new Product($request->safe()->except(['pricing', 'lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'group_display_order', 'group_lock_version', ...($groupId ? ['display_order'] : []), ...array_keys(ProductSchedule::FIELDS)]));
             $product->fill(ProductSchedule::storageValues($request->validated()));
             $product->sku = $product->sku ?: 'P-'.Str::ulid();
             $product->created_by = $request->user()->id;
@@ -179,10 +167,6 @@ class ProductController extends Controller
 
             return $product;
         }, 3);
-
-        if ($request->validated('from_product_group_id')) {
-            return to_route('admin.product-groups.show', $request->validated('from_product_group_id'))->with('status', '販売商品を登録しました。');
-        }
 
         return to_route('admin.products.edit', $product)->with('status', $product->registration_status === 'confirmed' ? '販売商品を本登録しました。' : '販売商品を仮登録しました。');
     }
@@ -213,7 +197,7 @@ class ProductController extends Controller
             $this->saveGroupDisplayOrder($request, $groupId);
             $sku = $current->sku;
             $previousGroupId = $current->product_group_id;
-            $current->fill($request->safe()->except(['pricing', 'lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'from_product_group_id', 'group_display_order', 'group_lock_version', ...($groupId ? ['display_order'] : []), ...array_keys(ProductSchedule::FIELDS)]));
+            $current->fill($request->safe()->except(['pricing', 'lock_version', 'category_ids', 'attribute_values', 'bundle_components', 'images_present', 'group_display_order', 'group_lock_version', ...($groupId ? ['display_order'] : []), ...array_keys(ProductSchedule::FIELDS)]));
             $current->fill(ProductSchedule::storageValues($request->validated()));
             $current->sku = $current->sku ?: $sku;
             if ($current->registration_status === 'confirmed' && ! $current->confirmed_at) {
@@ -228,10 +212,6 @@ class ProductController extends Controller
             app(ValidateProductVariant::class)->validate($current);
             $this->syncBundleComponents($request, $current);
         }, 3);
-
-        if ($request->validated('from_product_group_id')) {
-            return to_route('admin.product-groups.show', $request->validated('from_product_group_id'))->with('status', '販売商品を保存しました。');
-        }
 
         return to_route('admin.products.edit', $product)->with('status', '販売商品を保存しました。');
     }
@@ -253,13 +233,6 @@ class ProductController extends Controller
             $group->lock_version++;
             $group->save();
         }
-    }
-
-    private function returnGroup(int $id): array
-    {
-        $group = ProductGroup::findOrFail($id);
-
-        return ['id' => $group->id, 'name' => $group->name, 'url' => route('admin.product-groups.show', $group, false)];
     }
 
     private function componentProducts(?Product $product = null): mixed

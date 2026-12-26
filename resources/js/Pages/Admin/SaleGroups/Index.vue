@@ -9,6 +9,12 @@ const search = reactive({ q: props.filters.q ?? '', type: props.filters.type ?? 
 watch(() => props.filters, value => Object.assign(search, { q: value.q ?? '', type: value.type ?? '', status: value.status ?? '' }));
 function submit() { router.get(props.indexUrl, { ...search }, { preserveState: true, replace: true }); }
 const price = value => value == null ? '未設定' : new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 4 }).format(value) + '円';
+function groupPrice(row) {
+  if (row.type === 'set') return price(row.regular_price);
+
+  const { min_product_price: min, max_product_price: max } = row;
+  return min === max ? price(min) : price(min) + '～' + price(max);
+}
 </script>
 
 <template>
@@ -52,7 +58,7 @@ const price = value => value == null ? '未設定' : new Intl.NumberFormat('ja-J
               </td>
               <td class="whitespace-nowrap px-5 py-3">{{ row.type === 'set' ? 'セット' : 'バリエーション' }}</td>
               <td class="whitespace-nowrap px-5 py-3">{{ row.items_count }} 件</td>
-              <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums">{{ row.type === 'set' ? price(row.regular_price) : '単体商品ごと' }}</td>
+              <td class="whitespace-nowrap px-5 py-3 text-right tabular-nums">{{ groupPrice(row) }}</td>
               <td class="whitespace-nowrap px-5 py-3"><span :class="{ 'text-red-700': row.status === 'inactive' }">{{ row.status === 'inactive' ? '販売停止' : '有効' }}</span></td>
               <td class="px-5 py-3">
                 <Link :href="'/admin/sale-groups/' + row.id + '/edit'" class="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 focus-visible:bg-emerald-50">編集</Link>

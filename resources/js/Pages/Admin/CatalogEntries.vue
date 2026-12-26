@@ -21,6 +21,8 @@ function toggleEditor(row) {
   form.confirm_switch = false;
 }
 function save() {
+  if (form.is_visible && (current.value.sale_starts_at || current.value.sale_ends_at)
+    && !confirm('これまでの販売期間を解除し、公開期間中に購入できるようにします。保存しますか？')) return;
   if (current.value.is_visible && !form.is_visible && !confirm(name(current.value) + 'をお客様の一覧から非公開にします。よろしいですか？')) return;
   if (current.value.sale_group?.legacy_live && !form.is_visible && form.confirm_switch && !confirm('旧掲載を終了し、非公開のまま新しい掲載管理に切り替えます。よろしいですか？')) return;
   if (current.value.sale_group?.legacy_live && form.is_visible) {
@@ -74,7 +76,8 @@ function save() {
           <div class="grid gap-4 sm:grid-cols-2"><label>表示名<input v-model="form.display_name" class="field" :placeholder="name(row)" /></label><label>表示順<input v-model="form.display_order" type="number" min="1" class="field" /></label></div>
           <label class="flex items-center gap-2 font-semibold"><input v-model="form.is_visible" type="checkbox" class="size-4 accent-emerald-700" />ショップに公開する</label>
           <label v-if="row.sale_group?.legacy_live && !form.is_visible" class="flex items-center gap-2 text-amber-900"><input v-model="form.confirm_switch" type="checkbox" />旧掲載を終了し、非公開で切り替える（単品のみの掲載へ移す場合など）</label>
-          <p>日本時間で、開始を含み終了直前まで。空欄は制限なしです。</p>
+          <p>公開期間は日本時間で設定します。公開期間中は購入できます。空欄にした側は日時の制限がありません。</p>
+          <p v-if="row.sale_starts_at || row.sale_ends_at" class="text-amber-800">保存すると、以前設定した販売期間は解除されます。</p>
           <div class="grid gap-4 sm:grid-cols-2"><label v-for="(label,key) in periods" :key="key">{{ label }}<input v-model="form[key]" type="datetime-local" step="1" class="field" /></label></div>
           <CategoryPicker v-model="form.category_ids" :categories="categories" :retained-ids="row.categories.map(c => c.id)" />
           <button class="btn-primary" :disabled="form.processing">掲載設定を保存</button><button type="button" class="nav-link ml-4" @click="current=null">閉じる</button>

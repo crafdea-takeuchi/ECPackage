@@ -30,7 +30,11 @@ class SaleGroupController extends Controller
             'type' => ['nullable', Rule::in(['set', 'variation'])],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
         ]);
-        $query = SaleGroup::query()->withCount('items')->with('images');
+        $joinProducts = fn ($items) => $items->join('products', 'products.id', '=', 'sale_group_items.product_id');
+        $query = SaleGroup::query()->withCount('items')->with('images')
+            ->withMin(['items as min_product_price' => $joinProducts], 'products.default_sale_price')
+            ->withMax(['items as max_product_price' => $joinProducts], 'products.default_sale_price')
+            ->withCasts(['min_product_price' => 'decimal:4', 'max_product_price' => 'decimal:4']);
         if (($filters['q'] ?? '') !== '') {
             $term = $filters['q'];
             $query->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%'));
@@ -66,7 +70,7 @@ class SaleGroupController extends Controller
         return $this->form($saleGroup, $deleteBlockedReasons);
     }
 
-    private const PRODUCT_COLUMNS = ['id', 'sku', 'name', 'unit_id'];
+    private const PRODUCT_COLUMNS = ['id', 'sku', 'name', 'unit_id', 'default_sale_price'];
 
     public function candidates(Request $request): LengthAwarePaginator
     {

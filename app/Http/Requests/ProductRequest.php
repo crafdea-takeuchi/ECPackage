@@ -53,7 +53,6 @@ class ProductRequest extends FormRequest
     {
         return [
             ...array_fill_keys(array_keys(ProductSchedule::FIELDS), ['nullable', 'string', 'max:19']),
-            'from_product_group_id' => ['nullable', 'integer', Rule::exists('product_groups', 'id')],
             'images_present' => ['sometimes', 'boolean'],
             'product_group_id' => ['nullable', 'integer', Rule::exists('product_groups', 'id')],
             'display_order' => [Rule::prohibitedIf(fn () => $this->filled('product_group_id')), 'nullable', 'integer', 'min:1', 'max:999999'],
@@ -89,9 +88,6 @@ class ProductRequest extends FormRequest
                 $validator->errors()->add($field, $message);
             }
         }, function (Validator $validator): void {
-            if (! $this->route('product') && $this->filled('from_product_group_id') && (int) $this->input('from_product_group_id') !== (int) $this->input('product_group_id')) {
-                $validator->errors()->add('product_group_id', '選択済みの基本商品を確認してください。');
-            }
             $groupId = $this->input('product_group_id');
             $values = $this->input('attribute_values', []);
             if (! $groupId) {

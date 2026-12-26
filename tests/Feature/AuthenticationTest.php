@@ -101,8 +101,9 @@ class AuthenticationTest extends TestCase
         $this->post($url, ['email' => $user->email, 'password' => 'password'])->assertRedirect('/admin');
         $this->get('/admin')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Dashboard')
-            ->where('users.data.0.is_current_user', true)
-            ->missing('users.data.0.password'));
+            ->where('users.total', 0)
+            ->where('auth.user.id', $user->id)
+            ->missing('auth.user.password'));
         $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Home')->where('auth.user.role', 'admin')->missing('auth.user.password'));
     }
 
@@ -113,11 +114,26 @@ class AuthenticationTest extends TestCase
     private function listedAccountIds(array $query = []): array
     {
         $ids = [];
-        $this->get('/admin?'.http_build_query($query))->assertOk()->assertInertia(function (Assert $page) use (&$ids): void {
+        $this->get('/admin/settings/accounts?'.http_build_query($query))->assertOk()->assertInertia(function (Assert $page) use (&$ids): void {
             $ids = collect($page->toArray()['props']['users']['data'])->pluck('id')->sort()->values()->all();
         });
 
         return $ids;
+    }
+
+    public function test_customer_list_excludes_admin_and_staff_even_with_role_filters(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->staff()->create();
+        $customer = User::factory()->create();
+
+        $this->actingAs($admin);
+        foreach (['/admin', '/admin?role=all', '/admin?role=admin'] as $url) {
+            $this->get($url)->assertInertia(fn (Assert $page) => $page->component('Admin/Dashboard')
+                ->where('users.total', 1)
+                ->where('users.data.0.id', $customer->id)
+                ->where('users.data.0.role', 'customer'));
+        }
     }
 
     public function test_account_list_hides_customers_unless_requested(): void
@@ -126,7 +142,7 @@ class AuthenticationTest extends TestCase
         $staff = User::factory()->staff()->create();
         $customer = User::factory()->create();
 
-        $this->actingAs($admin)->get('/admin')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($admin)->get('/admin/settings/accounts')->assertInertia(fn (Assert $page) => $page
             ->where('filters.role', null)
             ->where('users.total', 2)
             ->where('counts.all', 3)
@@ -156,7 +172,7 @@ class AuthenticationTest extends TestCase
         $this->assertSame([$keeper->id], $this->listedAccountIds(['verified' => 'unverified']));
         $this->assertSame([$admin->id, $shipper->id, $customer->id], $this->listedAccountIds(['role' => 'all', 'verified' => 'verified']));
 
-        $this->get('/admin?q=%E8%8A%B1%E5%AD%90&role=all')->assertInertia(fn (Assert $page) => $page
+        $this->get('/admin/settings/accounts?q=%E8%8A%B1%E5%AD%90&role=all')->assertInertia(fn (Assert $page) => $page
             ->where('filters', ['q' => '花子', 'role' => 'all', 'admin_role_id' => null, 'verified' => null])
             ->has('adminRoles', 2));
     }
@@ -165,9 +181,9 @@ class AuthenticationTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->get('/admin?role=owner')->assertSessionHasErrors('role');
-        $this->get('/admin?admin_role_id=999')->assertSessionHasErrors('admin_role_id');
-        $this->get('/admin?verified=maybe')->assertSessionHasErrors('verified');
+        $this->get('/admin/settings/accounts?role=owner')->assertSessionHasErrors('role');
+        $this->get('/admin/settings/accounts?admin_role_id=999')->assertSessionHasErrors('admin_role_id');
+        $this->get('/admin/settings/accounts?verified=maybe')->assertSessionHasErrors('verified');
     }
 
     public function test_guests_and_customers_cannot_access_admin_routes(): void
@@ -311,7 +327,7 @@ class AuthenticationTest extends TestCase
 
         $this->actingAs($admin)
             ->delete('/admin/users/'.$target->id)
-            ->assertRedirect('/admin')
+            ->assertRedirect('/admin/settings/accounts')
             ->assertSessionHas('status', 'アカウントを削除しました。');
 
         $this->assertSoftDeleted('users', ['id' => $target->id]);
@@ -320,7 +336,7 @@ class AuthenticationTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'target-session']);
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => $target->email]);
         $this->assertAuthenticatedAs($admin);
-        $this->get('/admin')->assertInertia(fn (Assert $page) => $page
+        $this->get('/admin/settings/accounts')->assertInertia(fn (Assert $page) => $page
             ->where('counts.all', 1)
             ->where('users.total', 1)
             ->where('users.data.0.id', $admin->id));
@@ -394,7 +410,7 @@ class AuthenticationTest extends TestCase
 
         $this->actingAs($admin)
             ->delete('/admin/users/'.$target->id)
-            ->assertRedirect('/admin')
+            ->assertRedirect('/admin/settings/accounts')
             ->assertSessionHasNoErrors();
 
         $this->assertSoftDeleted('users', ['id' => $target->id]);

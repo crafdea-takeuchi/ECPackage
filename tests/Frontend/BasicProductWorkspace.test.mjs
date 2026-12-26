@@ -8,12 +8,12 @@ import { createServer } from 'vite';
 
 const server = await createServer({ configFile: false, plugins: [vue()], server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 const load = async name => (await server.ssrLoadModule('/resources/js/Pages/Admin/' + name + '.vue')).default;
-const [Show, Index, GroupForm, ProductForm, Products] = await Promise.all(['ProductGroups/Show', 'ProductGroups/Index', 'ProductGroups/Form', 'Products/Form', 'Products/Index'].map(load));
+const [ProductForm, Products] = await Promise.all(['Products/Form', 'Products/Index'].map(load));
 after(() => server.close());
 async function render(component, props) {
   let html;
   await createInertiaApp({
-    page: { component: 'Test', url: '/admin/product-groups/1', version: null, props: {
+    page: { component: 'Test', url: '/admin/products', version: null, props: {
       auth: { user: { id: 1, name: '管理者', role: 'admin', email_verified_at: '2026-11-18' } },
       cart: { count: 0 }, flash: { status: null }, errors: {}, ...props,
     } },
@@ -26,53 +26,13 @@ async function render(component, props) {
 }
 const definition = { id: 1, name: 'サイズ', status: 'active', is_required: true, input_type: 'select', options: ['20cm', '24cm'] };
 const group = { id: 1, name: '鉄フライパン', description: '共通説明', display_order: 5, status: 'active', definitions: [definition], products_count: 3, lock_version: 0 };
-const product = { id: 2, name: '鉄フライパン20cm', sku: 'PAN-20', product_group_id: 1, display_order: 7, images: [], attribute_values: [{ id: 1, definition, product_attribute_definition_id: 1, value: '20cm' }], default_sale_price: '3000.0000', tax_rate: { name: '標準税率', rate: '10.0000' }, unit: { name: '個', quantity_scale: 0 }, available_quantity: '2.0000', shortage_policy: 'reject', registration_status: 'confirmed', publication_status: 'public', edit_url: '/admin/products/2/edit?from_product_group_id=1' };
+const product = { id: 2, name: '鉄フライパン20cm', sku: 'PAN-20', product_group_id: 1, display_order: 7, images: [], attribute_values: [{ id: 1, definition, product_attribute_definition_id: 1, value: '20cm' }], default_sale_price: '3000.0000', tax_rate: { name: '標準税率', rate: '10.0000' }, unit: { name: '個', quantity_scale: 0 }, available_quantity: '2.0000', shortage_policy: 'reject', registration_status: 'confirmed', publication_status: 'public' };
 const productFormProps = {
   pricing: { ranks: [], values: { prices: [], sales: [] } },
   scheduleValues: { publication_starts_at: '', publication_ends_at: '', sale_starts_at: '', sale_ends_at: '' },
   groups: [group], units: [{ id: 1, code: 'piece', name: '個' }], taxRates: [], componentProducts: [], categories: [],
 };
-const urls = { indexUrl: '/admin/product-groups', editUrl: '/admin/product-groups/1/edit', createProductUrl: '/admin/products/create?product_group_id=1&from_product_group_id=1' };
 const page = data => ({ data, total: data.length, current_page: 1, last_page: 1, next_page_url: null, prev_page_url: null });
-
-test('basic product detail shows member attributes, stock, price, statuses, images and navigation', async () => {
-  const html = await render(Show, { productGroup: group, products: page([product, { ...product, id: 3, images: [{ thumbnail_url: '/image.webp', alt_text: '画像' }], available_quantity: 0, shortage_policy: 'backorder', publication_status: 'private' }]), ...urls });
-  for (const text of ['基本商品情報', '共通説明', '販売商品・バリエーション', 'サイズ：20cm', '3,000円', '標準税率（10%）', '在庫あり', '取り寄せ可能', '本登録', '公開', '非公開', '画像なし', 'src="/image.webp"', '基本商品を編集', '販売商品を追加', 'href="/admin/products/2/edit?from_product_group_id=1"', 'overflow-x-auto']) assert.ok(html.includes(text), text);
-});
-
-test('empty and inactive parents have clear empty states and no add link for inactive parent', async () => {
-  const empty = await render(Show, { productGroup: group, products: page([]), ...urls });
-  assert.ok(empty.includes('この基本商品には販売商品が登録されていません。'));
-  assert.ok(empty.includes('最初の販売商品を追加'));
-  const inactive = await render(Show, { productGroup: { ...group, status: 'inactive' }, products: page([product]), ...urls, createProductUrl: null });
-  assert.ok(inactive.includes('基本商品が無効のため追加できません。'));
-  assert.ok(!inactive.includes('販売商品を追加</a>'));
-  assert.ok(inactive.includes(product.edit_url));
-});
-
-test('basic product summary shows counts and a price range without decimal padding', async () => {
-  const html = await render(Index, { groups: [{ ...group, definitions_count: 1, public_products_count: 2, private_products_count: 1, stocked_products_count: 1, products_min_default_sale_price: '3000.0000', products_max_default_sale_price: '4500.0000', show_url: '/admin/product-groups/1', edit_url: '/admin/product-groups/1/edit' }] });
-  for (const text of ['3 件', '2件／1件', '3,000', '～4,500', '在庫あり 1件', 'href="/admin/product-groups/1"', 'サイズ']) assert.ok(html.includes(text), text);
-});
-
-test('inactive parent edit warns that child publication is unchanged', async () => {
-  const html = await render(GroupForm, { productGroup: { ...group, status: 'inactive' }, showUrl: '/admin/product-groups/1' });
-  assert.ok(html.includes('この基本商品には3件の販売商品があります。'));
-  assert.ok(html.includes('販売商品の公開状態は変更されません。'));
-  assert.ok(html.includes('販売商品・バリエーションを確認'));
-  assert.match(html, /id="group-display-order"[^>]*value="5"/);
-  assert.ok(html.includes('小さい数ほど先に表示し、未設定は設定済み商品の後です。'));
-});
-
-test('product registration from a legacy parent retains the return link', async () => {
-  const html = await render(ProductForm, {
-    ...productFormProps, product: null, selectedGroupId: 1,
-    returnGroup: { id: 1, name: group.name, url: '/admin/product-groups/1' }, saveUrl: '/admin/products',
-  });
-  assert.match(html, /href="\/admin\/product-groups\/1"[^>]*>[^<]*鉄フライパンの単体商品一覧へ戻る/);
-  assert.match(html, /id="name"/);
-  assert.doesNotMatch(html, /id="product-group"/);
-});
 
 test('product management lists registration and sale status without publication or display order controls', async () => {
   const html = await render(Products, {
@@ -87,14 +47,6 @@ test('product management lists registration and sale status without publication 
     assert.ok(html.includes(text), text);
   }
   assert.doesNotMatch(html, /id="publication"|>公開<\/th>|>表示順<\/th>|display-orders\/csv-imports/);
-});
-
-test('parent image editor shows saved preview, single-image limit and clickable selection control', async () => {
-  const html = await render(GroupForm, { productGroup: { ...group, images: [{ id: 7, thumbnail_url: '/group.webp', alt_text: '親商品画像' }] }, showUrl: '/admin/product-groups/1' });
-  for (const text of ['基本商品の代表画像', '最大1枚', 'src="/group.webp"', '差し替える', '削除']) assert.ok(html.includes(text), text);
-  const empty = await render(GroupForm, { productGroup: null });
-  for (const text of ['画像を選択', 'cursor-pointer', 'hover:bg-indigo-100', 'hover:border-indigo-500']) assert.ok(empty.includes(text), text);
-  assert.ok(!empty.includes(' multiple'));
 });
 
 test('product editing directs publication and schedule settings to the listing screen', async () => {

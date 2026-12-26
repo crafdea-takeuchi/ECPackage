@@ -51,6 +51,42 @@ class CatalogPricingTest extends TestCase
         return $rank;
     }
 
+    public function test_listing_settings_use_only_the_publication_period(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 09:00', 'Asia/Tokyo'));
+        $this->actingAs(User::factory()->admin()->create());
+        $product = $this->product();
+        $product->update(['sale_starts_at' => now()->addHour(), 'sale_ends_at' => now()->addHours(2)]);
+        $group = SaleGroup::create(['type' => 'set', 'name' => 'テストセット', 'code' => 'TEST-SET', 'regular_price' => 1000, 'status' => 'active']);
+        $group->items()->create(['product_id' => $product->id, 'quantity' => 1, 'sort_order' => 0]);
+        $groupEntry = $group->entry()->create(['sale_starts_at' => now()->addHour()]);
+
+        $this->get('/admin/catalog-entries')->assertInertia(fn ($page) => $page->where('periods', [
+            'publication_starts_at' => '公開開始日時',
+            'publication_ends_at' => '公開終了日時',
+        ]));
+
+        foreach ([$product->catalogEntry, $groupEntry->refresh()] as $entry) {
+            $this->put('/admin/catalog-entries/'.$entry->id, [
+                'lock_version' => $entry->lock_version,
+                'category_ids' => [],
+                'is_visible' => true,
+                'publication_starts_at' => '2026-12-01T09:00',
+                'publication_ends_at' => '2026-12-01T12:00',
+                'sale_starts_at' => '2026-12-01T10:00',
+            ])->assertSessionHasNoErrors();
+
+            $entry->refresh();
+            $this->assertNull($entry->sale_starts_at);
+            $this->assertNull($entry->sale_ends_at);
+        }
+
+        $product->refresh();
+        $this->assertNull($product->sale_starts_at);
+        $this->assertNull($product->sale_ends_at);
+        $this->assertSame('on_sale', $product->sale_state);
+    }
+
     public function test_rank_code_is_generated_and_cannot_be_changed_from_the_form(): void
     {
         $this->actingAs(User::factory()->admin()->create());
@@ -317,6 +353,13 @@ class CatalogPricingTest extends TestCase
         }
         $variation = SaleGroup::create(['type' => 'variation', 'name' => 'A: 公開中のバリエーション', 'status' => 'active']);
         $variation->entry()->create(['is_visible' => true]);
+        $free = $this->product();
+        $free->update(['default_sale_price' => 0]);
+        $variation->items()->create(['product_id' => $free->id, 'quantity' => 1, 'sort_order' => 0]);
+        $variation->items()->create(['product_id' => $this->product()->id, 'quantity' => 1, 'sort_order' => 1]);
+        $excluded = $this->product();
+        $excluded->update(['default_sale_price' => 3000]);
+        $variation->items()->make(['product_id' => $excluded->id, 'quantity' => 1, 'sort_order' => 2])->forceFill(['excluded' => true])->save();
         $stopped = SaleGroup::create(['type' => 'variation', 'name' => '停止セット', 'status' => 'inactive']);
         $legacy = SaleGroup::create(['type' => 'variation', 'name' => 'B: 未公開のバリエーション', 'status' => 'active']);
         $legacy->forceFill(['legacy_live' => true])->save();
@@ -332,7 +375,11 @@ class CatalogPricingTest extends TestCase
         $this->get('/admin/sale-groups?type=variation&status=active')->assertInertia(fn ($page) => $page
             ->where('groups.total', 2)
             ->where('groups.data.0.id', $variation->id)
-            ->where('groups.data.1.id', $legacy->id));
+            ->where('groups.data.0.min_product_price', '0.0000')
+            ->where('groups.data.0.max_product_price', '1000.0000')
+            ->where('groups.data.1.id', $legacy->id)
+            ->where('groups.data.1.min_product_price', null)
+            ->where('groups.data.1.max_product_price', null));
         $this->get('/admin/sale-groups?type=variation&status=inactive')->assertInertia(fn ($page) => $page
             ->where('groups.total', 1)
             ->where('groups.data.0.id', $stopped->id));
@@ -481,11 +528,11 @@ class CatalogPricingTest extends TestCase
         $this->product('候補')->forceFill(['sale_stopped' => true])->save();
         $this->product('候補')->update(['kind' => 'bundle']);
         Product::factory()->create(['name' => '候補']);
-        $this->getJson('/admin/sale-groups/candidates?q='.urlencode('候補'))->assertOk()->assertJsonPath('total', 32)->assertJsonCount(30, 'data')->assertJsonMissingPath('data.0.default_sale_price');
+        $this->getJson('/admin/sale-groups/candidates?q='.urlencode('候補'))->assertOk()->assertJsonPath('total', 32)->assertJsonCount(30, 'data')->assertJsonPath('data.0.default_sale_price', '100.0000');
         $this->getJson('/admin/sale-groups/candidates?page=2')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.1.id', $last->id);
         $this->getJson('/admin/sale-groups/candidates?q='.$last->sku)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $last->id);
         $this->post('/admin/sale-groups', ['type' => 'set', 'name' => '箱', 'status' => 'active', 'code' => 'BOX', 'regular_price' => '500', 'items' => [['product_id' => $last->id, 'quantity' => 2]]])->assertSessionHasNoErrors();
-        $this->get('/admin/sale-groups/'.SaleGroup::sole()->id.'/edit')->assertInertia(fn ($p) => $p->has('products.data', 30)->where('selectedProducts.0.id', $last->id));
+        $this->get('/admin/sale-groups/'.SaleGroup::sole()->id.'/edit')->assertInertia(fn ($p) => $p->has('products.data', 30)->where('selectedProducts.0.id', $last->id)->where('selectedProducts.0.default_sale_price', '100.0000'));
         $this->actingAs(User::factory()->staff(AdminRole::factory()->screens([AdminScreen::Products])->create())->create());
         $this->getJson('/admin/sale-groups/candidates')->assertForbidden();
     }

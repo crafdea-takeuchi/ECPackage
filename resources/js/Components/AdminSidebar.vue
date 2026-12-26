@@ -36,16 +36,18 @@ onBeforeUnmount(() => {
 function isActive(link) {
   const path = page.url.split('?')[0];
 
+  if (link.inactiveOn === path) return false;
   if (link.screen === 'settings' && path === '/admin/member-pricing') return true;
+  if (link.activePrefix && path.startsWith(link.activePrefix + '/')) return true;
   return link.exact ? path === link.href : path === link.href || path.startsWith(link.href + '/');
 }
 
 function linkClasses(link) {
   return [
-    'block rounded-md px-3 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700',
+    'sidebar-link flex min-h-11 items-center rounded-md px-3 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700',
     isActive(link)
-      ? 'bg-emerald-50 text-emerald-950'
-      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+      ? 'bg-emerald-50 font-semibold text-emerald-950'
+      : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900',
   ];
 }
 </script>
@@ -56,11 +58,11 @@ function linkClasses(link) {
     aria-label="管理メニュー"
     :aria-hidden="menuVisible ? undefined : 'true'"
     :inert="!menuVisible"
-    class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-y-auto border-r border-slate-200 bg-white p-4 shadow-xl transition-transform duration-200 lg:static lg:z-0 lg:w-64 lg:shrink-0 lg:self-stretch lg:translate-x-0 lg:shadow-none"
+    class="admin-sidebar fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-y-auto border-r border-slate-200 bg-white p-4 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:bottom-auto lg:z-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:self-start lg:translate-x-0 lg:shadow-none"
     :class="open ? 'translate-x-0' : '-translate-x-full'"
   >
-    <div class="flex items-center justify-between border-b border-slate-100 px-1 pb-3">
-      <p class="text-base font-semibold text-slate-900">管理メニュー</p>
+    <div class="sidebar-heading flex items-center justify-between border-b border-slate-100 px-1 pb-3">
+      <p class="sidebar-title text-base font-semibold text-slate-900">管理メニュー</p>
       <button
         type="button"
         class="rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 lg:hidden"
@@ -73,10 +75,10 @@ function linkClasses(link) {
       </button>
     </div>
 
-    <nav class="mt-4 space-y-5">
-      <section v-for="group in props.groups" :key="group.label">
-        <p class="px-3 text-xs font-semibold text-slate-400">{{ group.label }}</p>
-        <div class="mt-1 space-y-0.5">
+    <nav class="sidebar-groups mt-5 space-y-4">
+      <section v-for="group in props.groups" :key="group.label" class="sidebar-group border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">
+        <h2 class="sidebar-group-title mb-1 rounded-md bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-800">{{ group.label }}</h2>
+        <div class="sidebar-links space-y-0.5">
           <Link
             v-for="link in group.links"
             :key="link.href"
@@ -85,7 +87,6 @@ function linkClasses(link) {
             :class="linkClasses(link)"
             @click="emit('close')"
           >
-            <svg v-if="link.icon === 'settings'" aria-hidden="true" class="mr-2 inline-block size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" /><path d="m9 3-1 3-3 1-2 3 2 2-1 3 3 2 1 3h4l1-3 3-1 2-3-2-2 1-3-3-2-1-3z" /></svg>
             {{ link.label }}
           </Link>
         </div>
@@ -99,3 +100,66 @@ function linkClasses(link) {
     -->
   </aside>
 </template>
+
+<style scoped>
+@media (min-width: 64rem) and (max-height: 64rem) {
+  .admin-sidebar {
+    padding-block: 0.625rem;
+  }
+
+  .sidebar-heading {
+    padding-bottom: 0.375rem;
+  }
+
+  .sidebar-title {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .sidebar-groups {
+    display: grid;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+  }
+
+  .sidebar-group {
+    margin-block: 0;
+    padding-top: 0.375rem;
+  }
+
+  .sidebar-group-title {
+    margin-bottom: 0.125rem;
+    padding-block: 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1rem;
+  }
+
+  .sidebar-links > .sidebar-link {
+    min-height: 2rem;
+    margin-block: 0;
+    padding-block: 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
+
+@media (min-width: 64rem) and (max-height: 47rem) {
+  .admin-sidebar {
+    padding-block: 0.5rem;
+  }
+
+  .sidebar-groups {
+    gap: 0.25rem;
+    margin-top: 0.375rem;
+  }
+
+  .sidebar-group {
+    padding-top: 0.25rem;
+  }
+
+  .sidebar-links > .sidebar-link {
+    min-height: clamp(1.625rem, calc(3.75dvh + 0.125rem), 1.875rem);
+    padding-block: 0.125rem;
+  }
+}
+</style>

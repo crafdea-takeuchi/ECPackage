@@ -11,9 +11,13 @@ use Illuminate\Validation\ValidationException;
 
 class ProductSchedule
 {
-    public const FIELDS = [
+    public const PUBLICATION_FIELDS = [
         'publication_starts_at' => '公開開始日時',
         'publication_ends_at' => '公開終了日時',
+    ];
+
+    public const FIELDS = [
+        ...self::PUBLICATION_FIELDS,
         'sale_starts_at' => '販売開始日時',
         'sale_ends_at' => '販売終了日時',
     ];

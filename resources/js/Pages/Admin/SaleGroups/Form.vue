@@ -5,6 +5,7 @@ import CatalogDeletePanel from '../../../Components/CatalogDeletePanel.vue';
 import ProductImageEditor from '../../../Components/ProductImageEditor.vue';
 import PriceEditor from '../../../Components/PriceEditor.vue';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
+import { individualPriceTotal } from './individualPriceTotal';
 
 const props = defineProps({ group: Object, deleteBlockedReasons: Array, products: Object, selectedProducts: Array, taxRates: Array, pricing: Object });
 const original = props.group;
@@ -25,6 +26,7 @@ const page = ref(props.products);
 const selected = new Map(props.selectedProducts.map(p => [p.id, p]));
 const candidates = computed(() => page.value.data.filter(p => !form.items.some(i => i.product_id === p.id)));
 const productFor = row => selected.get(row.product_id);
+const referencePrice = computed(() => isSet.value ? individualPriceTotal(form.items, productFor) : null);
 const loading = ref(false);
 const failed = ref(false);
 let timer;
@@ -180,7 +182,14 @@ function submit() {
           <section v-if="isSet" class="space-y-6 rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
             <h2 class="font-semibold">価格・販売設定</h2>
             <div class="grid gap-4 text-sm sm:grid-cols-2">
-              <label>通常価格（税抜・円）<input v-model="form.regular_price" class="field" inputmode="numeric" required /><span v-if="form.errors.regular_price" role="alert" class="block text-red-700">{{ form.errors.regular_price }}</span></label>
+              <div>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <label for="sale-regular-price">通常価格（税抜・円）</label>
+                  <span aria-live="polite" class="text-xs text-slate-600 tabular-nums" title="単品で購入した場合の合計">参考価格 {{ referencePrice === null ? '—' : referencePrice + '円' }}</span>
+                </div>
+                <input id="sale-regular-price" v-model="form.regular_price" class="field" inputmode="numeric" required />
+                <span v-if="form.errors.regular_price" role="alert" class="block text-red-700">{{ form.errors.regular_price }}</span>
+              </div>
               <label>税率<select v-model="form.tax_rate_id" class="field"><option value="">非課税</option><option v-for="rate in taxRates" :key="rate.id" :value="rate.id">{{ rate.name }}（{{ Number(rate.rate) }}%）</option></select></label>
               <label>在庫不足時<select v-model="form.shortage_policy" class="field"><option value="reject">注文不可</option><option value="backorder">取り寄せ</option></select></label>
             </div>

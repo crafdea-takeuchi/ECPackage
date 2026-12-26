@@ -17,7 +17,6 @@ use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OrderSettingController;
 use App\Http\Controllers\Admin\PostalCodeShippingGroupController;
 use App\Http\Controllers\Admin\ProductController;
-use App\Http\Controllers\Admin\ProductGroupController;
 use App\Http\Controllers\Admin\ProductImageManagementController;
 use App\Http\Controllers\Admin\PurchaseReceiptController;
 use App\Http\Controllers\Admin\SaleGroupController;
@@ -100,8 +99,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
             Route::get('{csvImport}/errors.csv', [CsvImportController::class, 'errors'])->name('errors')->defaults('csv_import_type', $type);
         });
     };
-    $registerCsvImportRoutes('products', 'products', 'products');
-    $registerCsvImportRoutes('products/display-orders', 'products.display-orders', 'product_display_orders');
     $registerCsvImportRoutes('purchase-receipts', 'purchase-receipts', 'purchase_receipts');
     $registerCsvImportRoutes('stock-operations', 'stock-operations', 'stock_operations');
     $registerCsvImportRoutes('shipments', 'shipments', 'shipments');
@@ -112,7 +109,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
         Route::patch('categories/{category}/images/{image}', 'update')->name('categories.images.update');
         Route::delete('categories/{category}/images/{image}', 'destroy')->name('categories.images.destroy');
     });
-    Route::resource('product-groups', ProductGroupController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update']);
     Route::scopeBindings()->controller(ProductImageManagementController::class)->group(function (): void {
         Route::post('products/{product}/images', 'store')->middleware('throttle:60,1')->name('products.images.store');
         Route::put('products/{product}/images/order', 'reorder')->name('products.images.reorder');
@@ -144,6 +140,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::post('member-pricing/ranks/{rank?}', [MemberPricingController::class, 'save'])->name('member-pricing.rank');
     Route::put('member-pricing/users/{user}', [MemberPricingController::class, 'assign'])->name('member-pricing.assign');
     Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::get('settings/accounts', [UserController::class, 'index'])->name('users.settings-index');
     Route::get('settings/system-name', [SystemNameSettingController::class, 'edit'])->name('settings.system-name.edit');
     Route::put('settings/system-name', [SystemNameSettingController::class, 'update'])->name('settings.system-name.update');
     Route::get('settings/google-analytics', [GoogleAnalyticsSettingController::class, 'edit'])->name('settings.google-analytics.edit');
@@ -163,6 +160,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:access-admin', 
     Route::resource('settings/roles', AdminRoleController::class)->except(['show'])->parameters(['roles' => 'role'])->names('settings.roles');
     Route::get('order-settings', [OrderSettingController::class, 'edit'])->name('order-settings.edit');
     Route::put('order-settings', [OrderSettingController::class, 'update'])->name('order-settings.update');
+    Route::get('/customers/create', [UserController::class, 'create'])->name('users.customers.create');
+    Route::post('/customers', [UserController::class, 'store'])->middleware('throttle:10,1')->name('users.customers.store');
+    Route::get('/customers/{user}/edit', [UserController::class, 'edit'])->name('users.customers.edit');
+    Route::put('/customers/{user}', [UserController::class, 'update'])->middleware('throttle:10,1')->name('users.customers.update');
+    Route::post('/customers/{user}/password-reset', [UserController::class, 'sendPasswordResetLink'])->middleware('throttle:6,1')->name('users.customers.password-reset');
+    Route::delete('/customers/{user}', [UserController::class, 'destroy'])->middleware('throttle:10,1')->name('users.customers.destroy');
     Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->middleware('throttle:10,1')->name('users.store');
     Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');

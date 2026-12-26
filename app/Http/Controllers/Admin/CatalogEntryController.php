@@ -25,12 +25,12 @@ class CatalogEntryController extends Controller
             ->orderByRaw('display_order IS NULL')->orderBy('display_order')->orderByDesc('id')->paginate(30)->withQueryString()
             ->through(fn ($e) => [...$e->toArray(), ...ProductSchedule::formValues($e)]);
 
-        return Inertia::render('Admin/CatalogEntries', ['entries' => $entries, 'categories' => Category::treeOptions(), 'q' => $q, 'periods' => ProductSchedule::FIELDS]);
+        return Inertia::render('Admin/CatalogEntries', ['entries' => $entries, 'categories' => Category::treeOptions(), 'q' => $q, 'periods' => ProductSchedule::PUBLICATION_FIELDS]);
     }
 
     public function update(Request $request, CatalogEntry $catalogEntry): RedirectResponse
     {
-        $data = $request->validate(['display_name' => 'nullable|string|max:200', 'display_order' => 'nullable|integer|min:1|max:999999', 'is_visible' => 'required|boolean', 'lock_version' => 'required|integer', 'category_ids' => 'present|array', 'category_ids.*' => 'integer|distinct|exists:categories,id', 'confirm_switch' => 'sometimes|boolean', ...array_fill_keys(array_keys(ProductSchedule::FIELDS), 'nullable|string|max:19')]);
+        $data = $request->validate(['display_name' => 'nullable|string|max:200', 'display_order' => 'nullable|integer|min:1|max:999999', 'is_visible' => 'required|boolean', 'lock_version' => 'required|integer', 'category_ids' => 'present|array', 'category_ids.*' => 'integer|distinct|exists:categories,id', 'confirm_switch' => 'sometimes|boolean', ...array_fill_keys(array_keys(ProductSchedule::PUBLICATION_FIELDS), 'nullable|string|max:19')]);
         if ($errors = ProductSchedule::errors($data)) {
             throw ValidationException::withMessages($errors);
         }
@@ -41,6 +41,8 @@ class CatalogEntryController extends Controller
             }
             $visible = (bool) $data['is_visible'];
             $dates = ProductSchedule::storageValues($data);
+            $dates['sale_starts_at'] = null;
+            $dates['sale_ends_at'] = null;
             $ids = $data['category_ids'];
             $allowed = collect(Category::treeOptions())->where('effective_active', true)->pluck('id')->merge($entry->categories->pluck('id'));
             if (array_diff($ids, $allowed->all())) {

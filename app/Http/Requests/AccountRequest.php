@@ -48,15 +48,21 @@ class AccountRequest extends FormRequest
      */
     public function rules(): array
     {
-        $updating = $this->routeIs('admin.users.update');
+        $updating = $this->routeIs('admin.users.update', 'admin.users.customers.update');
+        $customerOnly = $this->routeIs('admin.users.customers.store', 'admin.users.customers.update');
+        $adminRoleInput = $this->routeIs('admin.*') && ! $customerOnly;
 
         return [
             'name' => ['required', 'string', 'max:100'],
             'name_kana' => ['required', 'string', 'max:100', 'regex:/\A[ァ-ヶー・ 　]+\z/u'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->withoutTrashed()->ignore($this->route('user'))],
             'password' => $updating ? ['prohibited'] : ['required', 'string', 'max:72', 'confirmed', Password::min(12)->letters()->numbers()],
-            'role' => $this->routeIs('admin.*') ? ['required', 'string', Rule::in($this->assignableRoles())] : ['prohibited'],
-            'admin_role_id' => $this->routeIs('admin.*') ? ['nullable', 'required_if:role,staff', 'prohibited_unless:role,staff', 'integer', Rule::exists('admin_roles', 'id')] : ['prohibited'],
+            'role' => match (true) {
+                $this->routeIs('admin.users.customers.store') => ['sometimes', 'string', Rule::in(['customer'])],
+                $adminRoleInput => ['required', 'string', Rule::in($this->assignableRoles())],
+                default => ['prohibited'],
+            },
+            'admin_role_id' => $adminRoleInput ? ['nullable', 'required_if:role,staff', 'prohibited_unless:role,staff', 'integer', Rule::exists('admin_roles', 'id')] : ['prohibited'],
         ];
     }
 

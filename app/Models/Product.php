@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Products\ImportLegacyCatalog;
 use App\Actions\Products\ProductSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Product extends Model
 {
@@ -22,7 +24,34 @@ class Product extends Model
 
     protected function casts(): array
     {
-        return ['default_sale_price' => 'decimal:4', 'attributes' => 'array', 'confirmed_at' => 'datetime', 'lock_version' => 'integer', 'display_order' => 'integer', 'publication_starts_at' => 'immutable_datetime', 'publication_ends_at' => 'immutable_datetime', 'sale_starts_at' => 'immutable_datetime', 'sale_ends_at' => 'immutable_datetime'];
+        return ['sale_stopped' => 'boolean', 'default_sale_price' => 'decimal:4', 'attributes' => 'array', 'confirmed_at' => 'datetime', 'lock_version' => 'integer', 'display_order' => 'integer', 'publication_starts_at' => 'immutable_datetime', 'publication_ends_at' => 'immutable_datetime', 'sale_starts_at' => 'immutable_datetime', 'sale_ends_at' => 'immutable_datetime'];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Product $product): void {
+            if (($product->kind ?? 'single') !== 'single') {
+                return;
+            }
+            if ($product->wasRecentlyCreated || $product->wasChanged(['publication_status', 'display_order', 'product_group_id', ...array_keys(ProductSchedule::FIELDS)])) {
+                $entry = $product->catalogEntry()->firstOrNew();
+                $entry->fill(ImportLegacyCatalog::fields($product));
+                if ($entry->exists) {
+                    $entry->lock_version++;
+                }
+                $entry->save();
+            }
+        });
+    }
+
+    public function saleGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(SaleGroup::class, 'sale_group_items')->wherePivot('excluded', false);
+    }
+
+    public function catalogEntry(): HasOne
+    {
+        return $this->hasOne(CatalogEntry::class);
     }
 
     public function scopePubliclyVisible(Builder $query): Builder

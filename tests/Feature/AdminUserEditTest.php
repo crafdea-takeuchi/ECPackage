@@ -34,18 +34,129 @@ class AdminUserEditTest extends TestCase
         $customer = $this->customer();
 
         $this->actingAs($admin)->get('/admin?role=customer&q=taro&page=1')
-            ->assertInertia(fn (Assert $page) => $page->where('users.data.0.edit_url', '/admin/users/'.$customer->id.'/edit?role=customer&q=taro&page=1'));
+            ->assertInertia(fn (Assert $page) => $page->where('users.data.0.edit_url', '/admin/customers/'.$customer->id.'/edit?q=taro&page=1'));
 
-        $this->get('/admin/users/'.$customer->id.'/edit?q=taro&role=customer&page=1')
+        $this->get('/admin/customers/'.$customer->id.'/edit?q=taro&role=customer&page=1')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/EditUser')
                 ->where('account.email', 'taro@example.com')
                 ->where('account.name_kana', 'コウニュウ タロウ')
                 ->where('account.is_current_user', false)
                 ->missing('account.password')
-                ->where('updateUrl', '/admin/users/'.$customer->id)
-                ->where('listQuery', ['q' => 'taro', 'role' => 'customer', 'page' => '1'])
-                ->where('listUrl', '/admin?q=taro&role=customer&page=1'));
+                ->where('customerOnly', true)
+                ->where('updateUrl', '/admin/customers/'.$customer->id)
+                ->where('listQuery', ['q' => 'taro', 'page' => '1'])
+                ->where('listUrl', '/admin?q=taro&page=1'));
+    }
+
+    public function test_customer_details_can_be_updated_without_changing_permissions(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = $this->customer();
+        $url = '/admin/customers/'.$customer->id;
+        $input = collect($this->input())->only(['name', 'name_kana', 'email'])->all();
+
+        $this->actingAs($admin)->put($url, [...$input, 'role' => 'admin', 'admin_role_id' => 1])
+            ->assertSessionHasErrors(['role', 'admin_role_id']);
+        $this->put($url, [...$input, 'list_query' => ['q' => 'taro', 'from' => 'settings']])
+            ->assertSessionHasNoErrors()->assertRedirect('/admin?q=taro');
+        $this->assertDatabaseHas('users', ['id' => $customer->id, ...$input, 'role' => 'customer', 'admin_role_id' => null]);
+
+        $this->get('/admin/customers/'.$admin->id.'/edit')->assertNotFound();
+        $this->put('/admin/customers/'.$admin->id, [...$input, 'email' => $admin->email])->assertNotFound();
+    }
+
+    public function test_settings_account_screen_shares_the_existing_list_and_returns_to_settings(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $customer = $this->customer();
+        $settingsUrl = '/admin/settings/accounts';
+        $editUrl = '/admin/users/'.$customer->id.'/edit';
+        $this->actingAs($admin);
+
+        $this->get($settingsUrl.'?role=customer')
+            ->assertInertia(fn (Assert $page) => $page->component('Admin/Settings/Accounts')
+                ->where('listUrl', $settingsUrl)
+                ->where('createUrl', '/admin/users/create?role=customer&from=settings')
+                ->where('users.data.0.edit_url', $editUrl.'?role=customer&from=settings'));
+
+        $this->get($editUrl.'?role=customer&from=settings')
+            ->assertInertia(fn (Assert $page) => $page->where('listUrl', $settingsUrl.'?role=customer'));
+        $this->put('/admin/users/'.$customer->id, [
+            ...$this->input(),
+            'list_query' => ['role' => 'customer', 'from' => 'settings'],
+        ])->assertSessionHasNoErrors()->assertRedirect($settingsUrl.'?role=customer');
+
+        $this->get('/admin/users/create?role=customer&from=settings')
+            ->assertInertia(fn (Assert $page) => $page->where('listUrl', $settingsUrl.'?role=customer')
+                ->where('createUrl', '/admin/users?role=customer&from=settings'));
+        $this->post('/admin/users?role=customer&from=settings', [
+            ...$this->input(['email' => 'new-customer@example.com']),
+            'password' => 'password1234',
+            'password_confirmation' => 'password1234',
+        ])->assertSessionHasNoErrors()->assertRedirect($settingsUrl.'?role=customer');
+    }
+
+    public function test_customer_management_only_creates_customer_accounts(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $role = AdminRole::factory()->create();
+
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page
+            ->where('createUrl', '/admin/customers/create'));
+        $this->get('/admin/customers/create?from=settings')->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/CreateUser')
+            ->where('customerOnly', true)
+            ->where('canCreateAdmin', false)
+            ->where('createUrl', '/admin/customers')
+            ->where('listUrl', '/admin'));
+
+        $input = [...$this->input(), 'password' => 'password1234', 'password_confirmation' => 'password1234'];
+        $this->post('/admin/customers', [...$input, 'role' => 'admin'])->assertSessionHasErrors('role');
+        $this->post('/admin/customers', [...$input, 'role' => 'staff', 'admin_role_id' => $role->id])
+            ->assertSessionHasErrors(['role', 'admin_role_id']);
+        $this->assertDatabaseMissing('users', ['email' => $input['email']]);
+
+        unset($input['role'], $input['admin_role_id']);
+        $this->post('/admin/customers?from=settings', $input)->assertSessionHasNoErrors()->assertRedirect('/admin');
+        $this->assertDatabaseHas('users', ['email' => $input['email'], 'role' => 'customer', 'admin_role_id' => null]);
+    }
+
+    public function test_customer_and_account_management_permissions_are_independent(): void
+    {
+        $settingsOnly = User::factory()->staff(AdminRole::factory()->screens([AdminScreen::Settings])->create())->create();
+        $customersOnly = User::factory()->staff(AdminRole::factory()->screens([AdminScreen::Users])->create())->create();
+        $accountsOnly = User::factory()->staff(AdminRole::factory()->screens([AdminScreen::Accounts])->create())->create();
+        $customer = $this->customer();
+        $customerUrl = '/admin/customers/'.$customer->id;
+        $accountUrl = '/admin/users/'.$customer->id;
+        $customerInput = collect($this->input())->only(['name', 'name_kana', 'email'])->all();
+
+        $this->actingAs($settingsOnly)->get('/admin/settings/accounts')->assertForbidden();
+
+        $this->actingAs($customersOnly)->get('/admin')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('users.data.0.password_reset_url', $customerUrl.'/password-reset')
+            ->where('users.data.0.delete_url', $customerUrl));
+        $this->get($customerUrl.'/edit')->assertOk();
+        $this->put($customerUrl, $customerInput)->assertSessionHasNoErrors();
+        $this->get('/admin/settings/accounts')->assertForbidden();
+        $this->post('/admin/users', $this->input())->assertForbidden();
+        $this->put($accountUrl, $this->input())->assertForbidden();
+        $this->post($accountUrl.'/password-reset')->assertForbidden();
+        $this->delete($accountUrl)->assertForbidden();
+        $otherStaff = '/admin/customers/'.$accountsOnly->id;
+        $this->post($otherStaff.'/password-reset')->assertNotFound();
+        $this->delete($otherStaff)->assertNotFound();
+
+        $this->actingAs($accountsOnly)->get('/admin')->assertRedirect('/admin/settings/accounts');
+        $this->get('/admin/settings/accounts')->assertOk();
+        $this->get($accountUrl.'/edit')->assertOk();
+        $this->put($accountUrl, $this->input())->assertSessionHasNoErrors();
+        $this->get('/admin/customers/create')->assertForbidden();
+        $this->get($customerUrl.'/edit')->assertForbidden();
+        $this->put($customerUrl, $customerInput)->assertForbidden();
+        $this->post($customerUrl.'/password-reset')->assertForbidden();
+        $this->delete($customerUrl)->assertForbidden();
     }
 
     public function test_admin_can_change_name_email_and_role_without_changing_password(): void
@@ -129,7 +240,7 @@ class AdminUserEditTest extends TestCase
 
     public function test_staff_cannot_edit_admin_accounts_or_grant_admin_role(): void
     {
-        $staff = User::factory()->staff(AdminRole::factory()->screens([AdminScreen::Users])->create())->create();
+        $staff = User::factory()->staff(AdminRole::factory()->screens([AdminScreen::Accounts])->create())->create();
         $admin = User::factory()->admin()->create(['email' => 'admin@example.com']);
         $customer = $this->customer();
 

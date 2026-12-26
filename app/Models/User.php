@@ -14,11 +14,22 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'name_kana', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['customer_rank_id', 'password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (($user->role ?? 'customer') === 'customer') {
+                $user->customer_rank_id ??= OrderSetting::whereKey(1)->sharedLock()->value('default_customer_rank_id');
+            } else {
+                $user->customer_rank_id = null;
+            }
+        });
+    }
 
     /**
      * すべての管理画面と権限設定を使える管理者。

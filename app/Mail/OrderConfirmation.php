@@ -118,6 +118,10 @@ class OrderConfirmation extends Mailable
             $lines = [...$lines, '', ...$this->bankTransferLines($order)];
         }
 
+        if ($order->payment_method === 'card') {
+            $lines[] = 'お支払い方法：クレジットカード（'.($order->payment_status === 'paid' ? 'お支払い済み' : 'お支払い待ち').'）';
+        }
+
         if ($order->shipping_name) {
             $lines[] = '';
             $lines[] = '■ お届け先';

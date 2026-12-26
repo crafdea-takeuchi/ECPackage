@@ -4,11 +4,26 @@ namespace App\Http\Middleware;
 
 use App\Enums\AdminScreen;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
+
+    public function handle(Request $request, \Closure $next): Response
+    {
+        if ($request->user()) {
+            Inertia::encryptHistory();
+        }
+        $response = parent::handle($request, $next);
+        if ($request->is('shop', 'shop/*', 'checkout', 'cart', 'orders', 'orders/*', 'admin', 'admin/*')) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+        }
+
+        return $response;
+    }
 
     public function share(Request $request): array
     {

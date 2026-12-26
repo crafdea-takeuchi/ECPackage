@@ -69,7 +69,7 @@ class CashOnDeliveryOrderTest extends TestCase
         $this->configureFee(330);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '2']])
-            ->post('/checkout', $this->checkoutInput())
+            ->submitCheckout($this->checkoutInput())
             ->assertSessionHasNoErrors();
 
         $order = Order::sole();
@@ -92,7 +92,7 @@ class CashOnDeliveryOrderTest extends TestCase
         $this->configureFee(null);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput())
+            ->submitCheckout($this->checkoutInput())
             ->assertSessionHasNoErrors();
 
         $order = Order::sole();
@@ -105,7 +105,7 @@ class CashOnDeliveryOrderTest extends TestCase
         $context = $this->context();
         $this->configureFee(330);
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput())
+            ->submitCheckout($this->checkoutInput())
             ->assertSessionHasNoErrors();
 
         $this->configureFee(550);

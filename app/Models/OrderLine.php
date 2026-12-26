@@ -15,7 +15,7 @@ class OrderLine extends Model
 
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
-    protected $fillable = ['line_number', 'product_id', 'product_sku', 'product_name', 'unit_name', 'quantity', 'backordered_initial_quantity', 'backordered_quantity', 'backorder_fulfilled_at', 'unit_sale_price', 'line_amount', 'tax_rate_name', 'tax_rate'];
+    protected $fillable = ['line_number', 'sale_group_id', 'product_id', 'product_sku', 'product_name', 'unit_name', 'quantity', 'backordered_initial_quantity', 'backordered_quantity', 'backorder_fulfilled_at', 'unit_sale_price', 'line_amount', 'tax_rate_name', 'tax_rate'];
 
     protected function casts(): array
     {
@@ -30,6 +30,11 @@ class OrderLine extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function saleGroup(): BelongsTo
+    {
+        return $this->belongsTo(SaleGroup::class);
     }
 
     public function components(): HasMany

@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\CsvImport;
 use App\Models\Product;
 use App\Models\ProductGroup;
+use App\Models\SaleGroup;
 use App\Models\TaxRate;
 use App\Models\Unit;
 use App\Models\User;
@@ -139,8 +140,8 @@ class ProductCsvImportDefinition implements CsvImportDefinition
             $this->error($errors, self::SHORTAGE, '「販売停止」または「取り寄せ」を入力してください。');
         }
 
-        if ($price !== '' && ! preg_match('/^\d{1,15}(\.\d{1,4})?$/', $price)) {
-            $this->error($errors, self::PRICE, '標準販売単価は0以上、整数15桁・小数4桁以内で入力してください。');
+        if ($price !== '' && ! preg_match('/^\d{1,15}$/D', $price)) {
+            $this->error($errors, self::PRICE, '標準販売単価は0以上、15桁以内の整数（円）で入力してください。');
         } elseif ($registration === 'confirmed' && $price === '') {
             $this->error($errors, self::PRICE, '本登録には標準販売単価が必要です。');
         }
@@ -201,6 +202,7 @@ class ProductCsvImportDefinition implements CsvImportDefinition
             $product->save();
 
             $product->categories()->sync($categoryIds);
+            $product->catalogEntry?->categories()->sync($categoryIds);
 
             if ($group !== null) {
                 $definitions = $group->definitions->where('status', 'active')->keyBy('code');
@@ -225,7 +227,7 @@ class ProductCsvImportDefinition implements CsvImportDefinition
     private function existingSkuMap(): array
     {
         return $this->existingSkus ??= Product::query()
-            ->pluck('sku')
+            ->pluck('sku')->merge(SaleGroup::where('type', 'set')->whereNotNull('code')->pluck('code'))
             ->mapWithKeys(fn (string $sku): array => [strtoupper($sku) => true])
             ->all();
     }

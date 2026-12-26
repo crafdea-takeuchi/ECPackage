@@ -4,9 +4,9 @@ import { reactive } from 'vue';
 import ProductImage from '../../Components/ProductImage.vue';
 import AppLayout from '../../Layouts/AppLayout.vue';
 
-const props = defineProps({ items: Array, cartErrors: { type: Array, default: () => [] }, subtotal: String, taxes: Array, taxAmount: String, total: String });
+const props = defineProps({ missing: Array, items: Array, cartErrors: { type: Array, default: () => [] }, subtotal: String, taxes: Array, taxAmount: String, total: String });
 const page = usePage();
-const quantities = reactive(Object.fromEntries(props.items.map(item => [item.product.id, Math.trunc(Number(item.quantity))])));
+const quantities = reactive(Object.fromEntries(props.items.map(item => [item.product.id, Number(item.quantity)])));
 const busy = reactive({ productId: null });
 const money = value => new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 4 }).format(Number(value) || 0);
 function update(item) { busy.productId = item.product.id; router.patch(`/cart/${item.product.id}`, { quantity: quantities[item.product.id] }, { preserveScroll: true, onFinish: () => { busy.productId = null; } }); }
@@ -29,6 +29,7 @@ function remove(item) { busy.productId = item.product.id; router.delete(`/cart/$
     </div>
     <ul v-if="cartErrors.length" role="alert" class="mt-5 rounded-lg bg-red-50 p-4 text-sm text-red-700">
       <li v-for="error in cartErrors" :key="error">{{ error }}</li>
+      <li v-for="key in missing" :key="key"><button type="button" class="mt-2 underline" @click="router.delete('/cart/' + encodeURIComponent(key))">購入できない商品（{{ key }}）を削除</button></li>
     </ul>
 
     <section v-if="items.length" class="mt-7 overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -61,7 +62,7 @@ function remove(item) { busy.productId = item.product.id; router.delete(`/cart/$
           <div class="mt-4">
             <label :for="`cart-quantity-mobile-${item.product.id}`" class="mb-2 block text-sm font-medium">数量</label>
             <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
-              <input :id="`cart-quantity-mobile-${item.product.id}`" v-model="quantities[item.product.id]" type="number" min="1" step="1" class="field min-w-0 w-full" />
+              <input :id="`cart-quantity-mobile-${item.product.id}`" v-model="quantities[item.product.id]" type="number" :min="10 ** -item.product.unit.quantity_scale" :step="10 ** -item.product.unit.quantity_scale" class="field min-w-0 w-full" />
               <span class="whitespace-nowrap text-sm text-slate-600">{{ item.product.unit.name }}</span>
               <button type="button" @click="update(item)" :disabled="busy.productId === item.product.id" class="min-h-11 w-28 whitespace-nowrap rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">
                 {{ busy.productId === item.product.id ? '処理中…' : '数量を変更' }}
@@ -107,7 +108,7 @@ function remove(item) { busy.productId = item.product.id; router.delete(`/cart/$
               <td class="px-5 py-5 text-right tabular-nums">{{ money(item.product.default_sale_price) }}</td>
               <td class="px-5 py-5">
                 <div class="flex items-center gap-2">
-                  <input v-model="quantities[item.product.id]" type="number" min="1" step="1" class="field w-28" />
+                  <input v-model="quantities[item.product.id]" type="number" :min="10 ** -item.product.unit.quantity_scale" :step="10 ** -item.product.unit.quantity_scale" class="field w-28" />
                   <span>{{ item.product.unit.name }}</span>
                   <button type="button" @click="update(item)" :disabled="busy.productId === item.product.id" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold disabled:opacity-50">変更</button>
                 </div>

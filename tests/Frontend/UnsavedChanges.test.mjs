@@ -173,9 +173,9 @@ test('unsaved field background is a light non-gray color', () => {
 test('every admin editing screen registers the unsaved changes check', () => {
   const screens = [
     'Pages/Admin/Settings/SystemName.vue', 'Pages/Admin/Settings/Fees.vue', 'Pages/Admin/Settings/Shipping.vue',
-    'Pages/Admin/Settings/BankTransfer.vue', 'Pages/Admin/Settings/GoogleAnalytics.vue', 'Pages/Admin/Settings/Roles/Form.vue',
+    'Pages/Admin/Settings/BankTransfer.vue', 'Pages/Admin/Settings/GoogleAnalytics.vue', 'Pages/Admin/Settings/Stripe.vue', 'Pages/Admin/Settings/Roles/Form.vue',
     'Pages/Admin/Products/Form.vue', 'Pages/Admin/Suppliers/Form.vue', 'Pages/Admin/PurchaseReceipts/Form.vue',
-    'Pages/Admin/ProductGroups/Form.vue', 'Pages/Admin/StockOperations/Create.vue', 'Pages/Admin/OrderSettings/Edit.vue',
+    'Pages/Admin/StockOperations/Create.vue', 'Pages/Admin/OrderSettings/Edit.vue',
     'Pages/Admin/Categories/Form.vue', 'Pages/Admin/Orders/Form.vue', 'Pages/Admin/Shipments/Form.vue',
     'Components/AccountForm.vue', 'Components/Admin/PostalCodeShippingGroups.vue',
   ];

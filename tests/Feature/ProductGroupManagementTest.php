@@ -17,19 +17,6 @@ class ProductGroupManagementTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    private function groupInput(array $overrides = []): array
-    {
-        return array_replace([
-            'name' => '果汁グミ',
-            'description' => '味と容量が異なる商品をまとめます。',
-            'status' => 'active',
-            'attributes' => [
-                ['name' => '味', 'code' => 'flavor', 'input_type' => 'select', 'options' => ['ブドウ', 'ミカン'], 'is_required' => true, 'sort_order' => 10, 'status' => 'active'],
-                ['name' => '容量', 'code' => 'weight', 'input_type' => 'number', 'options' => [], 'is_required' => true, 'sort_order' => 20, 'status' => 'active'],
-            ],
-        ], $overrides);
-    }
-
     private function productInput(ProductGroup $group, array $values = [], array $overrides = []): array
     {
         return array_replace([
@@ -45,114 +32,15 @@ class ProductGroupManagementTest extends TestCase
         ], $overrides);
     }
 
-    public function test_group_routes_require_verified_admin(): void
+    public function test_old_management_routes_are_removed_without_removing_group_data(): void
     {
         $group = ProductGroup::factory()->create();
-        $this->get('/admin/product-groups')->assertRedirect('/admin/login');
-        $this->post('/admin/product-groups', $this->groupInput())->assertRedirect('/admin/login');
-        $this->put('/admin/product-groups/'.$group->id, $this->groupInput())->assertRedirect('/admin/login');
-        $this->actingAs(User::factory()->create());
-        $this->get('/admin/product-groups')->assertForbidden();
-        $this->get('/admin/product-groups/create')->assertForbidden();
-        $this->get('/admin/product-groups/'.$group->id.'/edit')->assertForbidden();
-        $this->post('/admin/product-groups', $this->groupInput())->assertForbidden();
-        $this->put('/admin/product-groups/'.$group->id, $this->groupInput())->assertForbidden();
-        $this->actingAs(User::factory()->admin()->unverified()->create());
-        $this->get('/admin/product-groups')->assertRedirect('/email/verify');
-        $this->post('/admin/product-groups', $this->groupInput())->assertRedirect('/email/verify');
-        $this->put('/admin/product-groups/'.$group->id, $this->groupInput())->assertRedirect('/email/verify');
-        $this->assertDatabaseCount('product_groups', 1);
-    }
-
-    public function test_admin_creates_group_with_normalized_attribute_definitions(): void
-    {
-        $admin = User::factory()->admin()->create();
-        $input = $this->groupInput();
-        $input['attributes'][0]['code'] = ' Flavor ';
-        $input['attributes'][0]['options'] = [' ブドウ ', '', 'ミカン'];
-        $input['attributes'][0]['id'] = 999;
-        unset($input['attributes'][0]['id']);
-        $this->actingAs($admin)->post('/admin/product-groups', $input)->assertSessionHasNoErrors();
-        $group = ProductGroup::firstOrFail();
-        $this->assertSame('果汁グミ', $group->name);
-        $this->assertSame(0, $group->lock_version);
-        $this->assertDatabaseHas('product_attribute_definitions', ['product_group_id' => $group->id, 'code' => 'flavor', 'name' => '味', 'input_type' => 'select', 'is_required' => true]);
-        $definition = ProductAttributeDefinition::where('code', 'flavor')->firstOrFail();
-        $this->assertSame(['ブドウ', 'ミカン'], $definition->options);
-        $this->get('/admin/product-groups')->assertInertia(fn (Assert $page) => $page->component('Admin/ProductGroups/Index')->where('groups.0.definitions_count', 2)->where('groups.0.products_count', 0));
-        $this->get('/admin/product-groups/'.$group->id.'/edit')->assertInertia(fn (Assert $page) => $page->component('Admin/ProductGroups/Form')->has('productGroup.definitions', 2));
-    }
-
-    #[TestWith(['name', '', '基本商品名を入力してください。'])]
-    #[TestWith(['status', 'deleted', '有効または無効を選択してください。'])]
-    #[TestWith(['attributes.0.name', '', '属性名を入力してください。'])]
-    #[TestWith(['attributes.0.code', '1flavor', '属性コードは小文字の英字から始め、英小文字・数字・アンダースコアで入力してください。'])]
-    #[TestWith(['attributes.0.input_type', 'date', '入力形式を選び直してください。'])]
-    public function test_invalid_group_values_are_rejected(string $path, mixed $value, string $message): void
-    {
-        $input = $this->groupInput();
-        data_set($input, $path, $value);
-        $this->actingAs(User::factory()->admin()->create())->post('/admin/product-groups', $input)->assertSessionHasErrors([$path => $message]);
-        $this->assertDatabaseCount('product_groups', 0);
-    }
-
-    public function test_duplicate_codes_and_select_without_options_are_rejected(): void
-    {
         $this->actingAs(User::factory()->admin()->create());
-        $input = $this->groupInput();
-        $input['attributes'][1]['code'] = 'FLAVOR';
-        $this->post('/admin/product-groups', $input)->assertSessionHasErrors(['attributes.1.code' => '同じ属性コードが重複しています。']);
-        $input = $this->groupInput();
-        $input['attributes'][0]['options'] = [];
-        $this->post('/admin/product-groups', $input)->assertSessionHasErrors(['attributes.0.options' => '選択式の属性には選択肢を1つ以上設定してください。']);
-        $this->assertDatabaseCount('product_groups', 0);
-    }
 
-    public function test_group_update_uses_lock_and_rejects_attribute_from_another_group(): void
-    {
-        $group = ProductGroup::factory()->create(['lock_version' => 1, 'name' => '更新済み']);
-        $otherDefinition = ProductAttributeDefinition::factory()->create();
-        $this->actingAs(User::factory()->admin()->create());
-        $this->put('/admin/product-groups/'.$group->id, [...$this->groupInput(), 'lock_version' => 0])->assertSessionHasErrors('lock_version');
-        $this->assertSame('更新済み', $group->fresh()->name);
-        $input = $this->groupInput(['lock_version' => 1]);
-        $input['attributes'][0]['id'] = $otherDefinition->id;
-        $this->put('/admin/product-groups/'.$group->id, $input)->assertSessionHasErrors('attributes');
-        $this->assertDatabaseCount('product_attribute_definitions', 1);
-    }
-
-    public function test_new_definition_cannot_reuse_inactive_definition_code(): void
-    {
-        $group = ProductGroup::factory()->create();
-        ProductAttributeDefinition::factory()->create(['product_group_id' => $group->id, 'code' => 'flavor', 'status' => 'inactive']);
-        $this->actingAs(User::factory()->admin()->create())->put('/admin/product-groups/'.$group->id, [...$this->groupInput(['attributes' => [[
-            'name' => '新しい味', 'code' => 'flavor', 'input_type' => 'text', 'options' => [], 'is_required' => false, 'sort_order' => 0, 'status' => 'active',
-        ]]]), 'lock_version' => 0])->assertSessionHasErrors(['attributes' => '同じ属性コードがこの基本商品ですでに使われています。']);
-        $this->assertDatabaseCount('product_attribute_definitions', 1);
-    }
-
-    public function test_removed_definition_is_disabled_and_existing_values_are_preserved(): void
-    {
-        $group = ProductGroup::factory()->create();
-        $definition = ProductAttributeDefinition::factory()->create(['product_group_id' => $group->id, 'code' => 'flavor']);
-        $product = Product::factory()->create(['product_group_id' => $group->id]);
-        ProductAttributeValue::factory()->create(['product_id' => $product->id, 'product_attribute_definition_id' => $definition->id, 'value' => 'ブドウ']);
-        $this->actingAs(User::factory()->admin()->create())->put('/admin/product-groups/'.$group->id, [...$this->groupInput(['attributes' => []]), 'lock_version' => 0])->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('product_attribute_definitions', ['id' => $definition->id, 'status' => 'inactive']);
-        $this->assertDatabaseHas('product_attribute_values', ['product_id' => $product->id, 'product_attribute_definition_id' => $definition->id, 'value' => 'ブドウ']);
-    }
-
-    public function test_used_attribute_type_and_used_select_option_cannot_be_changed(): void
-    {
-        $group = ProductGroup::factory()->create();
-        $definition = ProductAttributeDefinition::factory()->create(['product_group_id' => $group->id, 'code' => 'flavor', 'input_type' => 'select', 'options' => ['ブドウ', 'ミカン']]);
-        $value = ProductAttributeValue::factory()->create(['product_attribute_definition_id' => $definition->id, 'value' => 'ブドウ']);
-        $attribute = ['id' => $definition->id, 'name' => '味', 'code' => 'flavor', 'input_type' => 'text', 'options' => [], 'is_required' => false, 'sort_order' => 0, 'status' => 'active'];
-        $this->actingAs(User::factory()->admin()->create())->put('/admin/product-groups/'.$group->id, [...$this->groupInput(['attributes' => [$attribute]]), 'lock_version' => 0])->assertSessionHasErrors(['attributes' => '商品で使用中の属性は入力形式を変更できません。']);
-        $attribute['input_type'] = 'select';
-        $attribute['options'] = ['ミカン'];
-        $this->put('/admin/product-groups/'.$group->id, [...$this->groupInput(['attributes' => [$attribute]]), 'lock_version' => 0])->assertSessionHasErrors(['attributes' => '商品で使用中の選択肢は削除できません。']);
-        $this->assertSame('ブドウ', $value->fresh()->value);
+        $this->get('/admin/product-groups')->assertNotFound();
+        $this->get('/admin/product-groups/'.$group->id.'/edit')->assertNotFound();
+        $this->put('/admin/product-groups/'.$group->id, ['name' => '変更'])->assertNotFound();
+        $this->assertModelExists($group);
     }
 
     public function test_provisional_product_can_omit_required_attributes_but_confirmed_product_cannot(): void

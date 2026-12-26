@@ -16,11 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [ApplySystemSettings::class, HandleInertiaRequests::class]);
+        // StripeのWebhookはCSRFトークンを持たないため除外し、代わりに署名で確認する。
+        $middleware->preventRequestForgery(except: ['stripe/webhook']);
         $middleware->redirectGuestsTo(fn (Request $request) => route($request->is('admin*') ? 'admin.login' : 'login'));
         $middleware->redirectUsersTo(fn (Request $request) => route($request->user()?->canAccessAdmin() ? 'admin.dashboard' : 'home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(array_keys(BankTransferDetails::FIELDS));
+        $exceptions->dontFlash([...array_keys(BankTransferDetails::FIELDS), 'stripe_publishable_key', 'stripe_secret_key', 'stripe_webhook_secret']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

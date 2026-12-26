@@ -161,7 +161,7 @@ class ShipmentController extends Controller
                         'product_sku' => $line->product_sku,
                         'product_name' => $line->product_name,
                         'unit_name' => $line->unit_name,
-                        'quantity_scale' => $line->product->unit->quantity_scale,
+                        'quantity_scale' => ($line->product?->unit?->quantity_scale ?? 0),
                         'ordered_quantity' => $line->quantity,
                         'remaining_quantity' => $remaining,
                     ];

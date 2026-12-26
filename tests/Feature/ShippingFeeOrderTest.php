@@ -102,7 +102,7 @@ class ShippingFeeOrderTest extends TestCase
         $this->configureShipping($this->zoneFees(), null, 330);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput('北海道'))
+            ->submitCheckout($this->checkoutInput('北海道'))
             ->assertSessionHasNoErrors();
 
         $order = Order::sole();
@@ -126,7 +126,7 @@ class ShippingFeeOrderTest extends TestCase
         $this->configureShipping($this->zoneFees(), ['kanto_shinetsu' => '2200.0000']);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => $quantity]])
-            ->post('/checkout', $this->checkoutInput('東京都'))
+            ->submitCheckout($this->checkoutInput('東京都'))
             ->assertSessionHasNoErrors();
 
         $order = Order::sole();
@@ -140,7 +140,7 @@ class ShippingFeeOrderTest extends TestCase
         $this->configureShipping(null);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput('東京都'))
+            ->submitCheckout($this->checkoutInput('東京都'))
             ->assertSessionHasNoErrors();
 
         $order = Order::sole();
@@ -165,7 +165,7 @@ class ShippingFeeOrderTest extends TestCase
         $this->postalCodeGroup('3000.0000', null, ['1000001']);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput('東京都'))
+            ->submitCheckout($this->checkoutInput('東京都'))
             ->assertSessionHasNoErrors();
 
         $order = Order::sole();
@@ -182,7 +182,7 @@ class ShippingFeeOrderTest extends TestCase
         $this->postalCodeGroup('3000.0000', '2200.0000', ['1000001']);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => $quantity]])
-            ->post('/checkout', $this->checkoutInput('東京都'))
+            ->submitCheckout($this->checkoutInput('東京都'))
             ->assertSessionHasNoErrors();
 
         $this->assertSame($expectedFee, Order::sole()->shipping_fee);
@@ -195,7 +195,7 @@ class ShippingFeeOrderTest extends TestCase
         $this->postalCodeGroup('3000.0000', null, ['9071801']);
 
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput('東京都'))
+            ->submitCheckout($this->checkoutInput('東京都'))
             ->assertSessionHasNoErrors();
 
         $this->assertSame('800.0000', Order::sole()->shipping_fee);
@@ -223,7 +223,7 @@ class ShippingFeeOrderTest extends TestCase
         $context = $this->context();
         $this->configureShipping($this->zoneFees());
         $this->actingAs($context['customer'])->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput('東京都'))
+            ->submitCheckout($this->checkoutInput('東京都'))
             ->assertSessionHasNoErrors();
 
         $this->configureShipping([...$this->zoneFees(), 'kanto_shinetsu' => '5000.0000']);

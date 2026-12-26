@@ -17,7 +17,6 @@ use App\Services\Csv\CsvImportManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -57,35 +56,13 @@ class ProductCsvImportTest extends TestCase
         ]);
     }
 
-    public function test_product_page_can_open_csv_upload_with_product_type_selected(): void
+    public function test_product_csv_registration_pages_are_unavailable(): void
     {
-        $this->actingAs($this->admin)
-            ->get('/admin/products/csv-imports/create')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Admin/Products/CsvImports/Create')
-                ->where('context.type', 'products')
-                ->where('context.template_available', true)
-                ->has('context.fields', 16)
-                ->where('context.fields.0.name', '商品コード')
-                ->where('context.fields.0.requirement', '必須')
-                ->where('context.fields.10.requirement', '任意')
-                ->where('context.fields.10.description', '登録済みの商品分類を完全な階層名で指定します。階層は半角の「>」で表し、複数指定する場合は半角の「|」で区切ります。「>」前後のスペースは省略できます。')
-                ->where('context.fields.10.example', 'オーラルケア > 歯ブラシ|各種洗浄/消臭剤 > ハンドソープ'));
-    }
+        $this->actingAs($this->admin);
 
-    public function test_admin_can_download_product_csv_template(): void
-    {
-        $response = $this->actingAs($this->admin)->get('/admin/products/csv-imports/template');
-
-        $response->assertOk()->assertDownload('products-template.csv');
-        $content = $response->streamedContent();
-
-        $this->assertStringStartsWith("\xEF\xBB\xBF", $content);
-        $this->assertSame(
-            "商品コード,商品名,商品説明,単位コード,登録状態,公開状態,在庫不足時,標準販売単価,税率コード,基本商品,商品分類,属性,公開開始日時,公開終了日時,販売開始日時,販売終了日時\n",
-            substr($content, 3),
-        );
+        $this->get('/admin/products/csv-imports/create')->assertNotFound();
+        $this->get('/admin/products/csv-imports/template')->assertNotFound();
+        $this->post('/admin/products/csv-imports')->assertMethodNotAllowed();
     }
 
     public function test_valid_product_csv_is_validated_and_imported_with_relations(): void
@@ -187,7 +164,21 @@ class ProductCsvImportTest extends TestCase
         ]);
     }
 
-    public function test_ready_product_csv_can_be_queued_from_detail_page(): void
+    public function test_fractional_sale_price_is_rejected_by_csv_validation(): void
+    {
+        $import = $this->makeImport([$this->validRow(['標準販売単価' => '3000.5'])]);
+
+        app(CsvImportManager::class)->validate($import);
+
+        $this->assertSame(CsvImportStatus::Invalid, $import->fresh()->status);
+        $this->assertDatabaseHas('csv_import_errors', [
+            'csv_import_id' => $import->id,
+            'column' => '標準販売単価',
+            'message' => '標準販売単価は0以上、15桁以内の整数（円）で入力してください。',
+        ]);
+    }
+
+    public function test_ready_product_csv_cannot_be_queued_from_detail_page(): void
     {
         Queue::fake();
         $import = $this->makeImport([$this->validRow()]);
@@ -195,9 +186,9 @@ class ProductCsvImportTest extends TestCase
 
         $this->actingAs($this->admin)
             ->post('/admin/products/csv-imports/'.$import->id.'/execute')
-            ->assertSessionHasNoErrors();
+            ->assertNotFound();
 
-        Queue::assertPushed(ExecuteCsvImport::class, fn (ExecuteCsvImport $job): bool => $job->csvImportId === $import->id);
+        Queue::assertNotPushed(ExecuteCsvImport::class);
     }
 
     #[TestWith(['キッチン>調理器具'])]

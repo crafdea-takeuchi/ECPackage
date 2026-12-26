@@ -35,7 +35,7 @@ class OrderManagementTest extends TestCase
             'unit_id' => $unit->id,
             'registration_status' => 'confirmed',
             'publication_status' => 'public',
-            'default_sale_price' => '250.5000',
+            'default_sale_price' => '250.0000',
         ]);
         $setting = ProductSupplier::factory()->create(['supplier_id' => $supplier->id, 'product_id' => $product->id]);
         $receipt = PurchaseReceipt::factory()->create(['supplier_id' => $supplier->id, 'created_by' => $admin->id, 'status' => 'posted']);
@@ -78,7 +78,7 @@ class OrderManagementTest extends TestCase
             'lines' => [[
                 'product_id' => $product->id,
                 'quantity' => '2',
-                'unit_sale_price' => '250.5000',
+                'unit_sale_price' => '250',
             ]],
         ], $overrides);
     }
@@ -113,26 +113,37 @@ class OrderManagementTest extends TestCase
         $order = Order::firstOrFail();
         $response->assertRedirect('/admin/orders/'.$order->id.'/edit')->assertSessionHasNoErrors();
         $this->assertSame('draft', $order->status);
-        $this->assertSame('501.0000', $order->total);
+        $this->assertSame('500.0000', $order->total);
         $this->assertDatabaseHas('order_lines', [
             'order_id' => $order->id,
             'product_id' => $context['product']->id,
             'product_sku' => 'ORDER-PRODUCT',
             'product_name' => '注文テスト商品',
             'quantity' => '2.0000',
-            'unit_sale_price' => '250.5000',
-            'line_amount' => '501.0000',
+            'unit_sale_price' => '250.0000',
+            'line_amount' => '500.0000',
         ]);
         $this->assertSame('10.0000', $context['lots'][0]->fresh()->current_quantity);
         $this->assertDatabaseCount('stock_operations', 0);
         $this->assertDatabaseCount('order_allocations', 0);
     }
 
+    public function test_manual_order_rejects_fractional_sale_price(): void
+    {
+        $context = $this->orderContext();
+
+        $this->actingAs($context['admin'])->post('/admin/orders', $this->input($context['customer'], $context['product'], [
+            'lines' => [['product_id' => $context['product']->id, 'quantity' => '2', 'unit_sale_price' => '250.5']],
+        ]))->assertSessionHasErrors(['lines.0.unit_sale_price' => '販売単価は0以上、15桁以内の整数（円）で入力してください。']);
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
     public function test_confirmed_order_allocates_fefo_across_lots_and_creates_outbound(): void
     {
         $context = $this->orderContext(['3', '10']);
         $input = $this->input($context['customer'], $context['product'], ['action' => 'confirm', 'lines' => [[
-            'product_id' => $context['product']->id, 'quantity' => '5', 'unit_sale_price' => '250.5',
+            'product_id' => $context['product']->id, 'quantity' => '5', 'unit_sale_price' => '250',
         ]]]);
 
         $this->actingAs($context['admin'])->post('/admin/orders', $input)->assertSessionHasNoErrors();
@@ -154,7 +165,7 @@ class OrderManagementTest extends TestCase
     {
         $context = $this->orderContext(['2', '1']);
         $input = $this->input($context['customer'], $context['product'], ['action' => 'confirm', 'lines' => [[
-            'product_id' => $context['product']->id, 'quantity' => '4', 'unit_sale_price' => '250.5',
+            'product_id' => $context['product']->id, 'quantity' => '4', 'unit_sale_price' => '250',
         ]]]);
 
         $this->actingAs($context['admin'])->post('/admin/orders', $input)
@@ -178,7 +189,7 @@ class OrderManagementTest extends TestCase
         ]);
 
         $this->actingAs($context['admin'])->put('/admin/orders/'.$order->id, $this->input($context['customer'], $context['product'], [
-            'lock_version' => 0, 'lines' => [['id' => $line->id, 'product_id' => $context['product']->id, 'quantity' => '2', 'unit_sale_price' => '250.5']],
+            'lock_version' => 0, 'lines' => [['id' => $line->id, 'product_id' => $context['product']->id, 'quantity' => '2', 'unit_sale_price' => '250']],
         ]))->assertSessionHasErrors('lock_version');
 
         $this->put('/admin/orders/'.$order->id, $this->input($context['customer'], $context['product'], [

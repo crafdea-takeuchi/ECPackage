@@ -198,7 +198,7 @@ class CustomerShoppingTest extends TestCase
         $context['product']->update(['default_sale_price' => '450.2500']);
 
         $response = $this->actingAs($customer)->withSession(['cart' => [$context['product']->id => '3']])
-            ->post('/checkout', $this->checkoutInput(['notes' => '玄関前を希望']));
+            ->submitCheckout($this->checkoutInput(['notes' => '玄関前を希望']));
 
         $order = Order::with('lines')->firstOrFail();
         $response->assertRedirect('/orders/'.$order->id)->assertSessionHasNoErrors();
@@ -249,7 +249,7 @@ class CustomerShoppingTest extends TestCase
             ->where('taxAmount', '117.0000')
             ->where('total', '1668.7500'));
 
-        $this->post('/checkout', $this->checkoutInput())->assertSessionHasNoErrors();
+        $this->submitCheckout($this->checkoutInput())->assertSessionHasNoErrors();
 
         $order = Order::with('lines')->firstOrFail();
         $this->assertSame('1551.7500', $order->subtotal);
@@ -280,7 +280,7 @@ class CustomerShoppingTest extends TestCase
         $cart = [$context['product']->id => '5'];
         $context['lot']->update(['current_quantity' => '2']);
 
-        $this->actingAs($customer)->withSession(['cart' => $cart])->post('/checkout', $this->checkoutInput())
+        $this->actingAs($customer)->withSession(['cart' => $cart])->submitCheckout($this->checkoutInput())
             ->assertSessionHasErrors('status');
 
         $this->assertDatabaseCount('orders', 0);
@@ -327,7 +327,7 @@ class CustomerShoppingTest extends TestCase
         $context = $this->sellableProduct();
 
         $this->actingAs(User::factory()->create())->withSession(['cart' => [$context['product']->id => '1']])
-            ->post('/checkout', $this->checkoutInput(['shipping_postal_code' => '１０００００１', 'shipping_address_line2' => '  ']))
+            ->submitCheckout($this->checkoutInput(['shipping_postal_code' => '１０００００１', 'shipping_address_line2' => '  ']))
             ->assertSessionHasNoErrors();
 
         $order = Order::firstOrFail();
@@ -348,7 +348,7 @@ class CustomerShoppingTest extends TestCase
         $cart = [$context['product']->id => '1'];
 
         $this->actingAs(User::factory()->create())->withSession(['cart' => $cart])
-            ->post('/checkout', $this->checkoutInput([$field => $value]))
+            ->submitCheckout($this->checkoutInput([$field => $value]))
             ->assertSessionHasErrors([$field => $message]);
 
         $this->assertDatabaseCount('orders', 0);
